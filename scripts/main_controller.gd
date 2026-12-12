@@ -23,11 +23,14 @@ var mobile_down: Button
 var mobile_left: Button
 var mobile_right: Button
 var mobile_sprint: Button
+var bench_slot_nodes: Dictionary = {}
+var bench_slot_positions: Dictionary = {}
 
 func _ready() -> void:
 	_build_room()
 	_build_player()
 	_build_ui()
+	EventBus.component_dropped.connect(_handle_component_drop)
 	if OrderManager.get_order(GameState.active_order_id) == null:
 		OrderManager.select_order(ORDER_ID)
 	if FileAccess.file_exists(SaveManager.SAVE_PATH):
@@ -67,16 +70,17 @@ func _on_station_interacted(station_id: String) -> void:
 		"rack": _open_panel("cabling")
 
 func _build_room() -> void:
-	_add_box("Floor", Vector3(12.0, 0.2, 12.0), Vector3(0.0, -0.1, 0.0), Color(0.42, 0.53, 0.64), true, "floor")
-	_add_box("BackWall", Vector3(12.0, 4.0, 0.2), Vector3(0.0, 2.0, -6.0), Color(0.28, 0.35, 0.43), true, "steel")
-	_add_box("LeftWall", Vector3(0.2, 4.0, 12.0), Vector3(-6.0, 2.0, 0.0), Color(0.25, 0.32, 0.41), true, "steel")
-	_add_box("RightWall", Vector3(0.2, 4.0, 12.0), Vector3(6.0, 2.0, 0.0), Color(0.25, 0.32, 0.41), true, "steel")
-	_add_box("Ceiling", Vector3(12.0, 0.2, 12.0), Vector3(0.0, 4.0, 0.0), Color(0.19, 0.24, 0.31), true, "steel")
+	_add_box("Floor", Vector3(18.0, 0.2, 14.0), Vector3(0.0, -0.1, 0.0), Color(0.42, 0.53, 0.64), true, "floor")
+	_add_box("BackWall", Vector3(18.0, 5.0, 0.2), Vector3(0.0, 2.5, -7.0), Color(0.28, 0.35, 0.43), true, "steel")
+	_add_box("LeftWall", Vector3(0.2, 5.0, 14.0), Vector3(-9.0, 2.5, 0.0), Color(0.25, 0.32, 0.41), true, "steel")
+	_add_box("RightWall", Vector3(0.2, 5.0, 14.0), Vector3(9.0, 2.5, 0.0), Color(0.25, 0.32, 0.41), true, "steel")
+	_add_box("Ceiling", Vector3(18.0, 0.2, 14.0), Vector3(0.0, 5.0, 0.0), Color(0.19, 0.24, 0.31), true, "steel")
 	_add_box("BackWallAccent", Vector3(10.0, 0.035, 0.025), Vector3(0.0, 3.65, -5.87), Color(0.08, 0.7, 0.95), false, "screen", true)
 	_add_station("Supplier", "Каталог поставщика", "shop", Vector3(-3.5, 0.8, -2.0), Vector3(1.2, 1.6, 0.8), Color(0.08, 0.67, 0.82))
 	_add_station("Workbench", "Сборочный стол", "bench", Vector3(0.0, 0.5, -2.5), Vector3(2.0, 1.0, 1.0), Color(0.25, 0.85, 0.56))
 	_add_station("OrderTerminal", "Терминал заказов", "terminal", Vector3(3.2, 0.9, -2.0), Vector3(1.0, 1.8, 0.7), Color(1.0, 0.65, 0.25))
 	_add_station("Rack", "Стойка / диагностика", "rack", Vector3(4.0, 1.2, 1.5), Vector3(1.2, 2.4, 0.9), Color(0.42, 0.56, 1.0))
+	_add_more_room_detail()
 	for index: int in range(4):
 		var x: float = -4.5 + float(index) * 3.0
 		_add_box("CeilingLight_%s" % index, Vector3(1.8, 0.045, 0.16), Vector3(x, 3.86, 0.5), Color(0.55, 0.87, 1.0), false, "screen", true)
@@ -114,6 +118,25 @@ func _build_room() -> void:
 	light.light_energy = 0.55
 	light.shadow_enabled = true
 	add_child(light)
+
+func _add_more_room_detail() -> void:
+	# Expanded workshop: tool cabinets, storage racks, cooling manifold and doorway.
+	_add_box("StorageCabinetLeft", Vector3(1.4, 2.0, 0.72), Vector3(-7.7, 1.0, -5.2), Color(0.16, 0.23, 0.29), true, "steel")
+	_add_box("StorageCabinetRight", Vector3(1.4, 2.0, 0.72), Vector3(7.7, 1.0, -5.2), Color(0.16, 0.23, 0.29), true, "steel")
+	for index: int in range(5):
+		var y: float = 0.38 + float(index) * 0.34
+		_add_box("DrawerLeft_%s" % index, Vector3(1.18, 0.025, 0.04), Vector3(-7.7, y, -4.84), Color(0.30, 0.46, 0.56), false, "steel")
+		_add_box("DrawerRight_%s" % index, Vector3(1.18, 0.025, 0.04), Vector3(7.7, y, -4.84), Color(0.30, 0.46, 0.56), false, "steel")
+	_add_box("CoolingManifold", Vector3(0.22, 3.2, 0.22), Vector3(-8.42, 1.6, 1.7), Color(0.14, 0.43, 0.58), false, "steel")
+	_add_box("CoolantPipe", Vector3(0.12, 0.12, 9.2), Vector3(-8.42, 3.2, -2.2), Color(0.12, 0.58, 0.72), false, "screen", true)
+	_add_box("DoorFrameLeft", Vector3(0.18, 4.2, 0.18), Vector3(-5.0, 2.1, 6.82), Color(0.22, 0.31, 0.40), false, "steel")
+	_add_box("DoorFrameRight", Vector3(0.18, 4.2, 0.18), Vector3(5.0, 2.1, 6.82), Color(0.22, 0.31, 0.40), false, "steel")
+	_add_box("DoorHeader", Vector3(10.2, 0.18, 0.18), Vector3(0.0, 4.2, 6.82), Color(0.22, 0.31, 0.40), false, "steel")
+	for index: int in range(8):
+		var rack_x: float = -6.8 + float(index) * 1.95
+		_add_box("SpareRackFrame_%s" % index, Vector3(1.5, 2.9, 0.12), Vector3(rack_x, 1.45, 5.62), Color(0.10, 0.14, 0.19), false, "steel")
+		for unit: int in range(5):
+			_add_box("SpareRackUnit_%s_%s" % [index, unit], Vector3(1.18, 0.25, 0.10), Vector3(rack_x, 0.40 + float(unit) * 0.48, 5.49), Color(0.16, 0.21, 0.28), false, "steel")
 
 func _add_high_detail_infrastructure() -> void:
 	# Raised-floor service panels and illuminated aisle markings.
@@ -169,6 +192,32 @@ func _add_high_detail_infrastructure() -> void:
 		var cable_color: Color = Color(0.08, 0.65, 0.95) if index % 3 == 0 else (Color(1.0, 0.43, 0.20) if index % 3 == 1 else Color(0.20, 0.78, 0.55))
 		cable.material_override = MATERIALS.make_surface(cable_color, "rubber", 0.12, 0.34)
 		add_child(cable)
+
+func _add_workbench_slots(bench_position: Vector3) -> void:
+	var slot_types: Array[String] = ["cpu", "cooler", "ram", "motherboard", "storage", "gpu", "psu", "nic", "chassis"]
+	for index: int in range(slot_types.size()):
+		var slot_name: String = slot_types[index]
+		var column: int = index % 3
+		var row: int = index / 3
+		var world_position: Vector3 = bench_position + Vector3(-0.62 + float(column) * 0.62, 0.72, -0.28 + float(row) * 0.28)
+		bench_slot_positions[slot_name] = world_position
+		var marker: MeshInstance3D = MeshInstance3D.new()
+		var marker_mesh: CylinderMesh = CylinderMesh.new()
+		marker_mesh.top_radius = 0.12
+		marker_mesh.bottom_radius = 0.12
+		marker_mesh.height = 0.018
+		marker.mesh = marker_mesh
+		marker.position = world_position
+		marker.material_override = MATERIALS.make_emissive(Color(0.16, 0.54, 0.68), 0.8)
+		add_child(marker)
+		var slot_label: Label3D = Label3D.new()
+		slot_label.text = slot_name.to_upper()
+		slot_label.position = world_position + Vector3(0.0, 0.08, 0.0)
+		slot_label.font_size = 18
+		slot_label.billboard = BaseMaterial3D.BILLBOARD_ENABLED
+		slot_label.modulate = Color(0.42, 0.82, 0.95)
+		add_child(slot_label)
+		bench_slot_nodes[slot_name] = marker
 
 func _add_station(node_name: String, station_name: String, station_id: String, position: Vector3, size: Vector3, color: Color) -> void:
 	var body: StaticBody3D = StaticBody3D.new()
@@ -264,6 +313,7 @@ func _add_station(node_name: String, station_name: String, station_id: String, p
 			bench_vent.position = Vector3(-0.50 + float(vent_index) * 0.15, size.y * 0.67, 0.31)
 			bench_vent.material_override = MATERIALS.make_surface(Color(0.06, 0.09, 0.12), "rubber", 0.2, 0.5)
 			body.add_child(bench_vent)
+		_add_workbench_slots(position)
 		for fan_index: int in range(3):
 			var fan: MeshInstance3D = MeshInstance3D.new()
 			var fan_mesh: CylinderMesh = CylinderMesh.new()
@@ -736,6 +786,47 @@ func _purchase(component_id: String) -> void:
 	_refresh_hud()
 	_open_panel("shop")
 
+func _handle_component_drop(component_id: String, world_position: Vector3) -> void:
+	var component: ComponentData = ComponentDatabase.get_component(component_id)
+	if component == null:
+		return
+	var slot_name: String = _slot_for(component)
+	if slot_name == "":
+		_set_status("Эта деталь не устанавливается через сборочный стол")
+		return
+	if not bench_slot_positions.has(slot_name):
+		_set_status("Сборочный слот не найден")
+		return
+	var target: Vector3 = bench_slot_positions[slot_name]
+	if world_position.distance_to(target) > 1.25:
+		_set_status("Деталь не над слотом %s" % slot_name.to_upper())
+		return
+	if not GameState.remove_inventory(component_id):
+		_set_status("Деталь отсутствует в инвентаре")
+		return
+	var existing: String = GameState.server_build.get_part_id(slot_name)
+	if existing != "":
+		GameState.add_inventory(existing)
+	GameState.server_build.parts[slot_name] = component_id
+	GameState.server_build.mark_step(slot_name)
+	var snap_item: RigidBody3D = null
+	for child: Node in get_children():
+		if child is RigidBody3D and str(child.get_meta("component_id")) == component_id:
+			var candidate: RigidBody3D = child
+			if snap_item == null or candidate.global_position.distance_to(world_position) < snap_item.global_position.distance_to(world_position):
+				snap_item = candidate
+	if snap_item != null:
+		snap_item.freeze = true
+		snap_item.global_position = target
+		snap_item.set_meta("installed", true)
+	if slot_name == "cpu":
+		GameState.server_build.mark_step("cpu-installed")
+	elif slot_name == "cooler":
+		GameState.server_build.mark_step("cooler-installed")
+	_set_status("Установлено на сборочный стол: " + component.display_name)
+	EventBus.build_changed.emit()
+	_refresh_hud()
+
 func _spawn_physical_component(component: ComponentData) -> RigidBody3D:
 	var item: RigidBody3D = RigidBody3D.new()
 	item.name = "Physical_" + component.id
@@ -842,6 +933,23 @@ func _show_build() -> void:
 	hint.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	hint.add_theme_color_override("font_color", Color(0.52, 0.72, 0.82))
 	panel_content.add_child(hint)
+	var sequence: HBoxContainer = HBoxContainer.new()
+	panel_content.add_child(sequence)
+	var paste_button: Button = Button.new()
+	paste_button.text = "Нанести термопасту (%s)" % GameState.thermal_paste
+	paste_button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	paste_button.pressed.connect(_apply_thermal_paste)
+	sequence.add_child(paste_button)
+	var fastener_button: Button = Button.new()
+	fastener_button.text = "Закрепить крепёж (%s)" % GameState.server_build.fasteners_installed
+	fastener_button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	fastener_button.pressed.connect(_install_fasteners)
+	sequence.add_child(fastener_button)
+	var steps_label: Label = Label.new()
+	steps_label.text = "Этапы: " + (" → ".join(GameState.server_build.assembly_steps) if not GameState.server_build.assembly_steps.is_empty() else "корпус не собран")
+	steps_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	steps_label.add_theme_font_size_override("font_size", 11)
+	panel_content.add_child(steps_label)
 	var scroll: ScrollContainer = ScrollContainer.new()
 	scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	panel_content.add_child(scroll)
@@ -889,6 +997,38 @@ func _show_build() -> void:
 	panel_content.add_child(check)
 	_add_button("ТЕСТИРОВАТЬ СБОРКУ", _run_test)
 	_add_button("Закрыть", _close_panel)
+
+func _apply_thermal_paste() -> void:
+	if GameState.server_build.thermal_paste_applied:
+		_set_status("Термопаста уже нанесена")
+		_open_panel("build")
+		return
+	if GameState.server_build.get_part_id("cpu") == "" or GameState.server_build.get_part_id("cooler") == "":
+		_set_status("Сначала установите процессор и кулер")
+		_open_panel("build")
+		return
+	if GameState.thermal_paste <= 0:
+		_set_status("Термопаста закончилась")
+		_open_panel("build")
+		return
+	GameState.thermal_paste -= 1
+	GameState.server_build.thermal_paste_applied = true
+	GameState.server_build.mark_step("thermal-paste")
+	_set_status("Термопаста нанесена ровным слоем")
+	_open_panel("build")
+
+func _install_fasteners() -> void:
+	if GameState.server_build.fasteners_installed >= 8:
+		_set_status("Все крепёжные фиксаторы установлены")
+		_open_panel("build")
+		return
+	GameState.server_build.fasteners_installed += 1
+	if GameState.server_build.fasteners_installed == 8:
+		GameState.server_build.mark_step("fasteners")
+		_set_status("Корпус собран и закреплён")
+	else:
+		_set_status("Закреплен фиксатор %s из 8" % GameState.server_build.fasteners_installed)
+	_open_panel("build")
 
 func _slot_for(component: ComponentData) -> String:
 	match component.component_type:

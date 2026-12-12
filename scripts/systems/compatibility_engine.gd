@@ -33,6 +33,8 @@ static func validate(build: ServerBuild, database: Node) -> Dictionary:
 			errors.append("Cooler socket does not match motherboard")
 		if cpu != null and cooler.cooling_capacity_watts > 0 and cooler.cooling_capacity_watts < cpu.tdp_watts:
 			errors.append("Cooler capacity is below CPU thermal design power")
+	if cooler != null and cpu != null and not build.thermal_paste_applied:
+		errors.append("Thermal paste has not been applied")
 	if motherboard != null and ram != null:
 		if motherboard.ram_type != ram.ram_type:
 			errors.append("RAM type does not match motherboard")

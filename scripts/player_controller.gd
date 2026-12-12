@@ -58,7 +58,7 @@ func release_item() -> void:
 	held_item.set_meta("held", false)
 	var forward: Vector3 = -camera.global_transform.basis.z
 	held_item.linear_velocity = forward * 2.2
-	EventBus.component_dropped.emit(str(held_item.get_meta("component_id")))
+	EventBus.component_dropped.emit(str(held_item.get_meta("component_id")), held_item.global_position)
 	held_item = null
 
 func try_interact() -> void:

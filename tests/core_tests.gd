@@ -13,6 +13,7 @@ func _ready() -> void:
 		"psu": "psu_grid650",
 		"nic": "nic_link10g"
 	}
+	build.thermal_paste_applied = true
 	var result: Dictionary = CompatibilityEngine.validate(build, ComponentDatabase)
 	assert(result["valid"], "The reference build must be compatible: %s" % [result["errors"]])
 
@@ -22,6 +23,13 @@ func _ready() -> void:
 	assert(not result["valid"], "Mismatched CPU socket must fail validation")
 	assert(result["errors"].has("CPU socket does not match motherboard"))
 	motherboard.socket = "S1"
+
+	build.thermal_paste_applied = false
+	var thermal_result: Dictionary = CompatibilityEngine.validate(build, ComponentDatabase)
+	assert(not thermal_result["valid"], "Missing thermal paste must block compatible assembly")
+	build.thermal_paste_applied = true
+	build.mark_step("thermal-paste")
+	assert(build.assembly_steps.has("thermal-paste"), "Assembly stage should be recorded")
 
 	var ai_build: ServerBuild = ServerBuild.new()
 	ai_build.parts = {
@@ -35,6 +43,8 @@ func _ready() -> void:
 		"psu": "psu_grid1600",
 		"nic": "nic_link200g"
 	}
+	ai_build.thermal_paste_applied = true
+	ai_build.fasteners_installed = 8
 	OrderManager.select_order("ai_inference_002")
 	var ai_result: Dictionary = OrderManager.evaluate(ai_build)
 	assert(ai_result["success"], "Next-generation AI build must meet the advanced contract: %s" % [ai_result["reason"]])

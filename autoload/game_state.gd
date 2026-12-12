@@ -19,6 +19,7 @@ var game_mode: GameMode = GameMode.HOME_CLOUD
 var sandbox_mode: bool = false
 var cable_inventory: Dictionary = {}
 var cable_connections: Array[Dictionary] = []
+var thermal_paste: int = 3
 
 func _mode_name() -> String:
 	match game_mode:

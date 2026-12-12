@@ -2,6 +2,13 @@ class_name ServerBuild
 extends Resource
 
 @export var parts: Dictionary = {}
+@export var thermal_paste_applied: bool = false
+@export var fasteners_installed: int = 0
+@export var assembly_steps: Array[String] = []
+
+func mark_step(step_name: String) -> void:
+	if not assembly_steps.has(step_name):
+		assembly_steps.append(step_name)
 
 func add_part(component: ComponentData) -> bool:
 	if component == null:

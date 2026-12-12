@@ -3,7 +3,7 @@ extends Node
 signal inventory_changed
 signal station_interacted(station_id: String)
 signal component_picked_up(component_id: String)
-signal component_dropped(component_id: String)
+signal component_dropped(component_id: String, position: Vector3)
 signal component_purchased(component_id: String)
 signal order_selected(order_id: String)
 signal order_completed(reward: int)

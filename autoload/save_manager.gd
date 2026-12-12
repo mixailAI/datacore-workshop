@@ -13,6 +13,10 @@ func save_game() -> bool:
 		"inventory": GameState.inventory,
 		"active_order_id": GameState.active_order_id,
 		"server_build": GameState.server_build.parts,
+		"thermal_paste_applied": GameState.server_build.thermal_paste_applied,
+		"fasteners_installed": GameState.server_build.fasteners_installed,
+		"assembly_steps": GameState.server_build.assembly_steps,
+		"thermal_paste": GameState.thermal_paste,
 		"game_mode": int(GameState.game_mode),
 		"sandbox_mode": GameState.sandbox_mode,
 		"cable_inventory": GameState.cable_inventory,
@@ -49,6 +53,10 @@ func load_game() -> bool:
 	GameState.inventory = data.get("inventory", {}).duplicate(true)
 	GameState.active_order_id = str(data.get("active_order_id", ""))
 	GameState.server_build.parts = data.get("server_build", {}).duplicate(true)
+	GameState.server_build.thermal_paste_applied = bool(data.get("thermal_paste_applied", false))
+	GameState.server_build.fasteners_installed = int(data.get("fasteners_installed", 0))
+	GameState.server_build.assembly_steps = data.get("assembly_steps", []).duplicate(true)
+	GameState.thermal_paste = int(data.get("thermal_paste", 3))
 	GameState.game_mode = int(data.get("game_mode", GameState.GameMode.HOME_CLOUD)) as GameState.GameMode
 	GameState.sandbox_mode = bool(data.get("sandbox_mode", false))
 	GameState.cable_inventory = data.get("cable_inventory", {}).duplicate(true)
