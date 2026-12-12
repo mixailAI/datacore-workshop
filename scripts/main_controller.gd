@@ -82,6 +82,7 @@ func _build_room() -> void:
 		_add_box("CeilingLight_%s" % index, Vector3(1.8, 0.045, 0.16), Vector3(x, 3.86, 0.5), Color(0.55, 0.87, 1.0), false, "screen", true)
 	_add_box("CableTray_Back", Vector3(9.0, 0.12, 0.18), Vector3(0.0, 3.45, -5.68), Color(0.16, 0.22, 0.29), false, "steel")
 	_add_box("CableTray_Left", Vector3(0.18, 0.12, 8.0), Vector3(-5.65, 3.45, -1.6), Color(0.16, 0.22, 0.29), false, "steel")
+	_add_high_detail_infrastructure()
 	var environment: WorldEnvironment = WorldEnvironment.new()
 	var env: Environment = Environment.new()
 	env.background_mode = Environment.BG_COLOR
@@ -93,6 +94,18 @@ func _build_room() -> void:
 	env.glow_enabled = true
 	env.glow_intensity = 0.42
 	env.glow_strength = 0.65
+	env.ssao_enabled = true
+	env.ssao_radius = 1.8
+	env.ssao_intensity = 1.65
+	env.ssr_enabled = true
+	env.ssr_max_steps = 32
+	env.ssr_fade_in = 0.08
+	env.ssr_fade_out = 0.28
+	env.fog_enabled = true
+	env.fog_light_color = Color(0.26, 0.38, 0.54)
+	env.fog_light_energy = 0.28
+	env.fog_density = 0.008
+	env.fog_sky_affect = 0.12
 	environment.environment = env
 	add_child(environment)
 	var light: DirectionalLight3D = DirectionalLight3D.new()
@@ -101,6 +114,61 @@ func _build_room() -> void:
 	light.light_energy = 0.55
 	light.shadow_enabled = true
 	add_child(light)
+
+func _add_high_detail_infrastructure() -> void:
+	# Raised-floor service panels and illuminated aisle markings.
+	for x: int in range(-5, 6, 2):
+		_add_box("FloorService_%s" % x, Vector3(1.72, 0.018, 1.72), Vector3(float(x), 0.012, 2.5), Color(0.30, 0.38, 0.44), false, "floor")
+		var seam: MeshInstance3D = MeshInstance3D.new()
+		var seam_mesh: BoxMesh = BoxMesh.new()
+		seam_mesh.size = Vector3(1.72, 0.012, 0.022)
+		seam.mesh = seam_mesh
+		seam.position = Vector3(float(x), 0.028, 2.5)
+		seam.material_override = MATERIALS.make_emissive(Color(0.12, 0.48, 0.66), 0.9)
+		add_child(seam)
+	_add_box("AisleMark_Left", Vector3(0.055, 0.018, 8.8), Vector3(-2.2, 0.022, 0.0), Color(0.22, 0.82, 1.0), false, "screen", true)
+	_add_box("AisleMark_Right", Vector3(0.055, 0.018, 8.8), Vector3(2.2, 0.022, 0.0), Color(0.22, 0.82, 1.0), false, "screen", true)
+
+	# Modular wall service panels.
+	for index: int in range(6):
+		var x: float = -5.0 + float(index) * 2.0
+		_add_box("WallPanel_%s" % index, Vector3(1.72, 2.25, 0.06), Vector3(x, 2.1, -5.84), Color(0.14, 0.20, 0.27), false, "steel")
+		_add_box("WallPanelRail_%s" % index, Vector3(1.86, 0.035, 0.03), Vector3(x, 3.18, -5.78), Color(0.28, 0.64, 0.78), false, "screen", true)
+		if index % 2 == 0:
+			for port: int in range(4):
+				var led: MeshInstance3D = MeshInstance3D.new()
+				var led_mesh: BoxMesh = BoxMesh.new()
+				led_mesh.size = Vector3(0.06, 0.06, 0.018)
+				led.mesh = led_mesh
+				led.position = Vector3(x - 0.55 + float(port) * 0.36, 1.28, -5.74)
+				led.material_override = MATERIALS.make_emissive(Color(0.15, 0.92, 0.75) if port % 2 == 0 else Color(0.25, 0.48, 1.0), 1.5)
+				add_child(led)
+
+	# Suspended ventilation duct with inspection sections.
+	_add_box("VentilationMain", Vector3(7.8, 0.34, 0.34), Vector3(-0.8, 3.62, -4.8), Color(0.18, 0.22, 0.28), false, "steel")
+	for index: int in range(7):
+		var duct_x: float = -4.2 + float(index) * 1.4
+		_add_box("VentSeal_%s" % index, Vector3(0.045, 0.38, 0.38), Vector3(duct_x, 3.62, -4.8), Color(0.32, 0.44, 0.54), false, "steel")
+		var vent_light: OmniLight3D = OmniLight3D.new()
+		vent_light.position = Vector3(duct_x, 3.42, -3.6)
+		vent_light.light_color = Color(0.55, 0.75, 1.0)
+		vent_light.light_energy = 0.18
+		vent_light.omni_range = 2.2
+		add_child(vent_light)
+
+	# Dense cable routing under and along the rack.
+	for index: int in range(12):
+		var cable: MeshInstance3D = MeshInstance3D.new()
+		var cable_mesh: CylinderMesh = CylinderMesh.new()
+		cable_mesh.top_radius = 0.018
+		cable_mesh.bottom_radius = 0.018
+		cable_mesh.height = 4.1
+		cable.mesh = cable_mesh
+		cable.position = Vector3(3.65 + (float(index % 3) * 0.035), 0.42 + float(index % 4) * 0.055, 1.1)
+		cable.rotation.z = deg_to_rad(-18.0 + float(index % 5) * 7.0)
+		var cable_color: Color = Color(0.08, 0.65, 0.95) if index % 3 == 0 else (Color(1.0, 0.43, 0.20) if index % 3 == 1 else Color(0.20, 0.78, 0.55))
+		cable.material_override = MATERIALS.make_surface(cable_color, "rubber", 0.12, 0.34)
+		add_child(cable)
 
 func _add_station(node_name: String, station_name: String, station_id: String, position: Vector3, size: Vector3, color: Color) -> void:
 	var body: StaticBody3D = StaticBody3D.new()
@@ -156,6 +224,30 @@ func _add_station(node_name: String, station_name: String, station_id: String, p
 			vent.position = Vector3(0.0, -size.y * 0.34 + float(unit) * 0.24, size.z * 0.5 + 0.04)
 			vent.material_override = MATERIALS.make_surface(Color(0.08, 0.12, 0.18), "rubber", 0.15, 0.55)
 			body.add_child(vent)
+		for rail_side: int in [-1, 1]:
+			var rail: MeshInstance3D = MeshInstance3D.new()
+			var rail_mesh: BoxMesh = BoxMesh.new()
+			rail_mesh.size = Vector3(0.055, size.y * 0.86, 0.06)
+			rail.mesh = rail_mesh
+			rail.position = Vector3(float(rail_side) * size.x * 0.43, 0.0, size.z * 0.54)
+			rail.material_override = MATERIALS.make_surface(Color(0.34, 0.46, 0.56), "steel", 0.82, 0.24)
+			body.add_child(rail)
+		for unit: int in range(6):
+			var server: MeshInstance3D = MeshInstance3D.new()
+			var server_mesh: BoxMesh = BoxMesh.new()
+			server_mesh.size = Vector3(size.x * 0.68, 0.17, 0.16)
+			server.mesh = server_mesh
+			server.position = Vector3(0.0, -size.y * 0.28 + float(unit) * 0.27, size.z * 0.58)
+			server.material_override = MATERIALS.make_surface(Color(0.11, 0.15, 0.20), "steel", 0.66, 0.30)
+			body.add_child(server)
+			for led: int in range(3):
+				var status: MeshInstance3D = MeshInstance3D.new()
+				var status_mesh: BoxMesh = BoxMesh.new()
+				status_mesh.size = Vector3(0.025, 0.025, 0.012)
+				status.mesh = status_mesh
+				status.position = Vector3(-0.27 + float(led) * 0.08, server.position.y, size.z * 0.68)
+				status.material_override = MATERIALS.make_emissive(Color(0.14, 0.88, 0.68) if led != 1 else Color(0.25, 0.55, 1.0), 1.8)
+				body.add_child(status)
 	elif station_id == "bench":
 		var server: MeshInstance3D = MeshInstance3D.new()
 		var server_mesh: BoxMesh = BoxMesh.new()
@@ -164,6 +256,14 @@ func _add_station(node_name: String, station_name: String, station_id: String, p
 		server.position = Vector3(0.0, size.y * 0.65, 0.0)
 		server.material_override = MATERIALS.make_surface(Color(0.12, 0.16, 0.21), "steel", 0.72, 0.28)
 		body.add_child(server)
+		for vent_index: int in range(7):
+			var bench_vent: MeshInstance3D = MeshInstance3D.new()
+			var bench_vent_mesh: BoxMesh = BoxMesh.new()
+			bench_vent_mesh.size = Vector3(0.025, 0.015, 0.012)
+			bench_vent.mesh = bench_vent_mesh
+			bench_vent.position = Vector3(-0.50 + float(vent_index) * 0.15, size.y * 0.67, 0.31)
+			bench_vent.material_override = MATERIALS.make_surface(Color(0.06, 0.09, 0.12), "rubber", 0.2, 0.5)
+			body.add_child(bench_vent)
 		for fan_index: int in range(3):
 			var fan: MeshInstance3D = MeshInstance3D.new()
 			var fan_mesh: CylinderMesh = CylinderMesh.new()
@@ -678,6 +778,48 @@ func _spawn_physical_component(component: ComponentData) -> RigidBody3D:
 		item_color = Color(0.45, 0.92, 0.58)
 	mesh_instance.material_override = MATERIALS.make_surface(item_color, "steel", 0.72, 0.30)
 	item.add_child(mesh_instance)
+	# Component-scale heat sinks, connectors and status elements.
+	if component.component_type == ComponentData.ComponentType.CPU:
+		for fin: int in range(5):
+			var fin_mesh: MeshInstance3D = MeshInstance3D.new()
+			var fin_box: BoxMesh = BoxMesh.new()
+			fin_box.size = Vector3(0.30, 0.035, 0.025)
+			fin_mesh.mesh = fin_box
+			fin_mesh.position = Vector3(0.0, mesh.size.y * 0.65, -0.12 + float(fin) * 0.06)
+			fin_mesh.material_override = MATERIALS.make_surface(Color(0.34, 0.44, 0.52), "steel", 0.84, 0.22)
+			item.add_child(fin_mesh)
+	elif component.component_type == ComponentData.ComponentType.GPU:
+		for fan: int in range(2):
+			var fan_mesh: MeshInstance3D = MeshInstance3D.new()
+			var fan_cylinder: CylinderMesh = CylinderMesh.new()
+			fan_cylinder.top_radius = 0.075
+			fan_cylinder.bottom_radius = 0.075
+			fan_cylinder.height = 0.018
+			fan_mesh.mesh = fan_cylinder
+			fan_mesh.rotation.x = deg_to_rad(90.0)
+			fan_mesh.position = Vector3(-0.20 + float(fan) * 0.40, 0.0, mesh.size.z * 0.55)
+			fan_mesh.material_override = MATERIALS.make_surface(Color(0.08, 0.10, 0.14), "rubber", 0.25, 0.40)
+			item.add_child(fan_mesh)
+	elif component.component_type == ComponentData.ComponentType.MOTHERBOARD:
+		for chip: int in range(4):
+			var chip_mesh: MeshInstance3D = MeshInstance3D.new()
+			var chip_box: BoxMesh = BoxMesh.new()
+			chip_box.size = Vector3(0.075, 0.020, 0.075)
+			chip_mesh.mesh = chip_box
+			chip_mesh.position = Vector3(-0.18 + float(chip % 2) * 0.36, mesh.size.y * 0.65, -0.12 + float(chip / 2) * 0.24)
+			chip_mesh.material_override = MATERIALS.make_surface(Color(0.06, 0.12, 0.16), "steel", 0.52, 0.34)
+			item.add_child(chip_mesh)
+	elif component.component_type == ComponentData.ComponentType.PSU:
+		var psu_fan: MeshInstance3D = MeshInstance3D.new()
+		var psu_fan_mesh: CylinderMesh = CylinderMesh.new()
+		psu_fan_mesh.top_radius = 0.105
+		psu_fan_mesh.bottom_radius = 0.105
+		psu_fan_mesh.height = 0.018
+		psu_fan.mesh = psu_fan_mesh
+		psu_fan.position = Vector3(0.0, 0.0, mesh.size.z * 0.55)
+		psu_fan.rotation.x = deg_to_rad(90.0)
+		psu_fan.material_override = MATERIALS.make_surface(Color(0.08, 0.10, 0.13), "rubber", 0.30, 0.38)
+		item.add_child(psu_fan)
 	var collision: CollisionShape3D = CollisionShape3D.new()
 	var shape: BoxShape3D = BoxShape3D.new()
 	shape.size = mesh.size

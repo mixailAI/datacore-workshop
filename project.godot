@@ -21,6 +21,12 @@ CableManager="*res://autoload/cable_manager.gd"
 window/size/viewport_width=1280
 window/size/viewport_height=720
 
+[rendering]
+
+renderer/rendering_method="forward_plus"
+textures/default_filters/anisotropic_filtering_level=4
+anti_aliasing/quality/msaa_3d=2
+
 [input]
 
 move_forward={"deadzone":0.5,"events":[{"physical_keycode":87,"type":"InputEventKey","unicode":119},{"physical_keycode":4194320,"type":"InputEventKey","unicode":0}]}
