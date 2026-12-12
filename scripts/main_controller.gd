@@ -16,6 +16,13 @@ var inventory_label: Label
 var status_label: Label
 var active_panel: String = ""
 var installed: Dictionary = {}
+var mode_overlay: PanelContainer
+var ui_root: Control
+var mobile_up: Button
+var mobile_down: Button
+var mobile_left: Button
+var mobile_right: Button
+var mobile_sprint: Button
 
 func _ready() -> void:
 	_build_room()
@@ -29,6 +36,7 @@ func _ready() -> void:
 			OrderManager.select_order(ORDER_ID)
 	_sync_build_from_state()
 	_refresh_hud()
+	_show_mode_menu()
 
 func _process(_delta: float) -> void:
 	if player == null:
@@ -49,7 +57,7 @@ func _on_station_interacted(station_id: String) -> void:
 		"shop": _open_panel("shop")
 		"bench": _open_panel("build")
 		"terminal": _open_panel("orders")
-		"rack": _open_panel("diagnostics")
+		"rack": _open_panel("cabling")
 
 func _build_room() -> void:
 	_add_box("Floor", Vector3(12.0, 0.2, 12.0), Vector3(0.0, -0.1, 0.0), Color(0.42, 0.53, 0.64), true, "floor")
@@ -141,6 +149,25 @@ func _add_station(node_name: String, station_name: String, station_id: String, p
 			vent.position = Vector3(0.0, -size.y * 0.34 + float(unit) * 0.24, size.z * 0.5 + 0.04)
 			vent.material_override = MATERIALS.make_surface(Color(0.08, 0.12, 0.18), "rubber", 0.15, 0.55)
 			body.add_child(vent)
+	elif station_id == "bench":
+		var server: MeshInstance3D = MeshInstance3D.new()
+		var server_mesh: BoxMesh = BoxMesh.new()
+		server_mesh.size = Vector3(1.18, 0.22, 0.58)
+		server.mesh = server_mesh
+		server.position = Vector3(0.0, size.y * 0.65, 0.0)
+		server.material_override = MATERIALS.make_surface(Color(0.12, 0.16, 0.21), "steel", 0.72, 0.28)
+		body.add_child(server)
+		for fan_index: int in range(3):
+			var fan: MeshInstance3D = MeshInstance3D.new()
+			var fan_mesh: CylinderMesh = CylinderMesh.new()
+			fan_mesh.top_radius = 0.07
+			fan_mesh.bottom_radius = 0.07
+			fan_mesh.height = 0.025
+			fan.mesh = fan_mesh
+			fan.rotation.x = deg_to_rad(90.0)
+			fan.position = Vector3(-0.38 + float(fan_index) * 0.38, size.y * 0.65, 0.31)
+			fan.material_override = MATERIALS.make_emissive(Color(0.12, 0.72, 1.0), 1.3)
+			body.add_child(fan)
 
 func _add_box(node_name: String, size: Vector3, position: Vector3, color: Color, collision_enabled: bool, pattern: String = "steel", emissive: bool = false) -> void:
 	var body: StaticBody3D = StaticBody3D.new()
@@ -192,6 +219,7 @@ func _build_ui() -> void:
 	layer.layer = 5
 	add_child(layer)
 	var root: Control = Control.new()
+	ui_root = root
 	root.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	root.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	root.theme = _make_ui_theme()
@@ -319,6 +347,114 @@ func _build_ui() -> void:
 	footer.add_theme_font_size_override("font_size", 10)
 	footer.add_theme_color_override("font_color", Color(0.34, 0.49, 0.59))
 	root.add_child(footer)
+	_build_mobile_controls()
+
+func _show_mode_menu() -> void:
+	if ui_root == null:
+		return
+	mode_overlay = PanelContainer.new()
+	mode_overlay.set_anchors_preset(Control.PRESET_CENTER)
+	mode_overlay.offset_left = -330.0
+	mode_overlay.offset_top = -260.0
+	mode_overlay.offset_right = 330.0
+	mode_overlay.offset_bottom = 260.0
+	mode_overlay.add_theme_stylebox_override("panel", _style_box(Color(0.018, 0.032, 0.052, 0.99), Color(0.12, 0.43, 0.58), 1, 22))
+	ui_root.add_child(mode_overlay)
+	var margin: MarginContainer = MarginContainer.new()
+	margin.add_theme_constant_override("margin_left", 24)
+	margin.add_theme_constant_override("margin_top", 20)
+	margin.add_theme_constant_override("margin_right", 24)
+	margin.add_theme_constant_override("margin_bottom", 20)
+	mode_overlay.add_child(margin)
+	var column: VBoxContainer = VBoxContainer.new()
+	column.add_theme_constant_override("separation", 12)
+	margin.add_child(column)
+	var title: Label = Label.new()
+	title.text = "DATACORE  //  SELECT OPERATION"
+	title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	title.add_theme_font_size_override("font_size", 24)
+	title.add_theme_color_override("font_color", Color(0.65, 0.92, 1.0))
+	column.add_child(title)
+	var subtitle: Label = Label.new()
+	subtitle.text = "Выберите свой профиль запуска"
+	subtitle.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	subtitle.add_theme_color_override("font_color", Color(0.42, 0.62, 0.72))
+	column.add_child(subtitle)
+	_add_mode_card(column, "СВОБОДНАЯ СЕТЬ", "Свободная работа с комплектующими, заказами и серверными стойками.", GameState.GameMode.FREE_NETWORK)
+	_add_mode_card(column, "ЦЕНТРАЛЬНЫЙ СКЛАД", "Экономическая система поставок, резервации и расширения торговой сети.", GameState.GameMode.SUPPLY_COMMAND)
+	_add_mode_card(column, "ДОМАШНЯЯ ФАБРИКА", "Стройте серверы, стойки и цифровую инфраструктуру у себя дома.", GameState.GameMode.HOME_CLOUD)
+	_add_mode_card(column, "ТИХАЯ МАСТЕРСКАЯ", "Песочница для сборки и тестов без ограничений экономики.", GameState.GameMode.SANDBOX)
+	player.controls_enabled = false
+	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
+
+func _add_mode_card(parent: VBoxContainer, title: String, description: String, mode: GameState.GameMode) -> void:
+	var button: Button = Button.new()
+	button.custom_minimum_size = Vector2(610.0, 78.0)
+	button.text = title + "\n" + description
+	button.alignment = HORIZONTAL_ALIGNMENT_LEFT
+	button.pressed.connect(_select_game_mode.bind(mode))
+	parent.add_child(button)
+
+func _select_game_mode(mode: GameState.GameMode) -> void:
+	GameState.game_mode = mode
+	GameState.sandbox_mode = mode == GameState.GameMode.SANDBOX
+	if GameState.sandbox_mode:
+		GameState.money = 999999999
+	mode_overlay.queue_free()
+	player.controls_enabled = true
+	Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
+	_set_status("Режим активирован: " + GameState._mode_name())
+	_refresh_hud()
+
+func _build_mobile_controls() -> void:
+	if ui_root == null:
+		return
+	var joystick: PanelContainer = PanelContainer.new()
+	joystick.position = Vector2(24.0, 560.0)
+	joystick.custom_minimum_size = Vector2(210.0, 210.0)
+	joystick.add_theme_stylebox_override("panel", _style_box(Color(0.02, 0.04, 0.065, 0.46), Color(0.12, 0.36, 0.48), 1, 105))
+	ui_root.add_child(joystick)
+	var grid: GridContainer = GridContainer.new()
+	grid.columns = 3
+	grid.position = Vector2(54.0, 584.0)
+	grid.add_theme_constant_override("h_separation", 4)
+	grid.add_theme_constant_override("v_separation", 4)
+	ui_root.add_child(grid)
+	mobile_up = _mobile_button("W")
+	mobile_down = _mobile_button("S")
+	mobile_left = _mobile_button("A")
+	mobile_right = _mobile_button("D")
+	grid.add_child(Control.new())
+	grid.add_child(mobile_up)
+	grid.add_child(Control.new())
+	grid.add_child(mobile_left)
+	grid.add_child(mobile_down)
+	grid.add_child(mobile_right)
+	mobile_sprint = _mobile_button("Бег")
+	mobile_sprint.custom_minimum_size = Vector2(74.0, 54.0)
+	mobile_sprint.position = Vector2(1180.0, 620.0)
+	ui_root.add_child(mobile_sprint)
+	mobile_up.button_down.connect(func() -> void: player.mobile_move.y = -1.0)
+	mobile_up.button_up.connect(func() -> void: player.mobile_move.y = 0.0)
+	mobile_down.button_down.connect(func() -> void: player.mobile_move.y = 1.0)
+	mobile_down.button_up.connect(func() -> void: player.mobile_move.y = 0.0)
+	mobile_left.button_down.connect(func() -> void: player.mobile_move.x = -1.0)
+	mobile_left.button_up.connect(func() -> void: player.mobile_move.x = 0.0)
+	mobile_right.button_down.connect(func() -> void: player.mobile_move.x = 1.0)
+	mobile_right.button_up.connect(func() -> void: player.mobile_move.x = 0.0)
+	mobile_sprint.button_down.connect(func() -> void: player.sprint_requested = true)
+	mobile_sprint.button_up.connect(func() -> void: player.sprint_requested = false)
+	if not DisplayServer.is_touchscreen_available():
+		joystick.visible = false
+		grid.visible = false
+		mobile_sprint.visible = false
+
+func _mobile_button(text: String) -> Button:
+	var button: Button = Button.new()
+	button.text = text
+	button.custom_minimum_size = Vector2(56.0, 54.0)
+	button.add_theme_font_size_override("font_size", 14)
+	return button
 
 func _make_ui_theme() -> Theme:
 	var theme: Theme = Theme.new()
@@ -360,6 +496,7 @@ func _open_panel(panel_name: String) -> void:
 		"build": panel_title.text = "ASSEMBLY BAY"
 		"orders": panel_title.text = "CONTRACT TERMINAL"
 		"diagnostics": panel_title.text = "RACK TELEMETRY"
+		"cabling": panel_title.text = "FABRIC ROUTING"
 	player.controls_enabled = false
 	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
 	_clear_panel()
@@ -368,6 +505,7 @@ func _open_panel(panel_name: String) -> void:
 		"build": _show_build()
 		"orders": _show_order()
 		"diagnostics": _show_diagnostics()
+		"cabling": _show_cabling()
 
 func _close_panel() -> void:
 	panel.visible = false
@@ -621,6 +759,98 @@ func _show_diagnostics_result(result: Dictionary) -> void:
 		_show_build()
 	)
 	_add_button("Закрыть", _close_panel)
+
+func _show_cabling() -> void:
+	_add_title("Схема проводки / PDU и Fabric")
+	var summary: Label = Label.new()
+	summary.text = "Питание: %s  /  Сеть: %s  /  Активных линий: %s" % [
+		"подключено" if CableManager.power_connected() else "нет",
+		"подключено" if CableManager.network_connected() else "нет",
+		GameState.cable_connections.size()
+	]
+	summary.add_theme_color_override("font_color", Color(0.55, 0.83, 0.96))
+	panel_content.add_child(summary)
+	var scroll: ScrollContainer = ScrollContainer.new()
+	scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	panel_content.add_child(scroll)
+	var list: VBoxContainer = VBoxContainer.new()
+	list.add_theme_constant_override("separation", 8)
+	scroll.add_child(list)
+	var available: Array[ComponentData] = []
+	for cable_id: Variant in GameState.cable_inventory.keys():
+		var cable: ComponentData = ComponentDatabase.get_component(str(cable_id))
+		if cable != null:
+			available.append(cable)
+	if available.is_empty():
+		var empty: Label = Label.new()
+		empty.text = "Нет кабелей в инвентаре. Купите C13/C19/GPU16 или RJ45/SFP/QSFP в складском терминале."
+		empty.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		list.add_child(empty)
+	for cable: ComponentData in available:
+		var card: PanelContainer = PanelContainer.new()
+		card.add_theme_stylebox_override("panel", _style_box(Color(0.04, 0.07, 0.1), Color(0.12, 0.26, 0.35), 1, 9))
+		list.add_child(card)
+		var row: HBoxContainer = HBoxContainer.new()
+		card.add_child(row)
+		var icon: Label = Label.new()
+		icon.text = "NET" if cable.cable_type in CableManager.NETWORK_TYPES else "PWR"
+		icon.custom_minimum_size = Vector2(68.0, 42.0)
+		icon.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		icon.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+		icon.add_theme_color_override("font_color", Color(0.17, 0.82, 0.94))
+		row.add_child(icon)
+		var info: Label = Label.new()
+		info.text = "%s\n%s / %s m / x%s" % [cable.display_name, cable.connector_a + "-" + cable.connector_b, cable.cable_length_m, GameState.cable_inventory[cable.id]]
+		info.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		row.add_child(info)
+		var power_button: Button = Button.new()
+		power_button.text = "К PDU"
+		power_button.pressed.connect(_route_cable.bind(cable.id, "Server PSU", "PDU"))
+		row.add_child(power_button)
+		var net_button: Button = Button.new()
+		net_button.text = "К Switch"
+		net_button.pressed.connect(_route_cable.bind(cable.id, "Server NIC", "Fabric Switch"))
+		row.add_child(net_button)
+	for index: int in range(GameState.cable_connections.size()):
+		var connection: Dictionary = GameState.cable_connections[index]
+		var connection_row: HBoxContainer = HBoxContainer.new()
+		list.add_child(connection_row)
+		var line: Label = Label.new()
+		line.text = "%s  /  %s -> %s" % [connection["type"], connection["source"], connection["destination"]]
+		line.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		connection_row.add_child(line)
+		var remove: Button = Button.new()
+		remove.text = "Снять"
+		remove.pressed.connect(_disconnect_cable.bind(index))
+		connection_row.add_child(remove)
+	_add_button("ДИАГНОСТИКА РАЗЪЕМОВ", _run_test)
+	_add_button("Закрыть", _close_panel)
+
+func _route_cable(cable_id: String, source: String, destination: String) -> void:
+	var result: Dictionary = CableManager.route_cable(source, destination, cable_id)
+	if not result["success"]:
+		_set_status(str(result["reason"]))
+	else:
+		_set_status("Прокладка выполнена: " + source + " -> " + destination)
+		_add_visual_cable(source, destination, str(result["connection"]["type"]))
+	_open_panel("cabling")
+
+func _disconnect_cable(index: int) -> void:
+	CableManager.remove_connection(index)
+	_set_status("Провод снят и возвращён в инвентарь")
+	_open_panel("cabling")
+
+func _add_visual_cable(source: String, destination: String, cable_type: String) -> void:
+	var cable: MeshInstance3D = MeshInstance3D.new()
+	var tube: CylinderMesh = CylinderMesh.new()
+	tube.top_radius = 0.018
+	tube.bottom_radius = 0.018
+	tube.height = 4.2
+	cable.mesh = tube
+	cable.position = Vector3(1.5 if cable_type in CableManager.NETWORK_TYPES else -1.5, 0.85, 0.0)
+	cable.rotation.z = deg_to_rad(18.0)
+	cable.material_override = MATERIALS.make_surface(Color(0.05, 0.72, 0.92) if cable_type in CableManager.NETWORK_TYPES else Color(1.0, 0.38, 0.18), "rubber", 0.1, 0.38)
+	add_child(cable)
 
 func _show_diagnostics() -> void:
 	_add_title("СТОЙКА / диагностика")

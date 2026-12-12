@@ -1,0 +1,18 @@
+[gd_resource type="Resource" script_class="ComponentData" load_steps=2 format=3]
+
+[ext_resource path="res://scripts/data/component_data.gd" type="Script" id="1"]
+
+[resource]
+script = ExtResource("1")
+id = "LinkTrace_Cable_015"
+display_name = "LinkTrace Cable 015"
+component_type = 10
+brand_stub = "Original Forge"
+price = 65
+cable_type = "QSFP28"
+cable_length_m = 8
+connector_a = "QSFP28"
+connector_b = "QSFP28"
+cable_bandwidth_gbps = 200000
+technology = "Shielded QSFP28 network cable / 16 m"
+weight_kg = 0.55

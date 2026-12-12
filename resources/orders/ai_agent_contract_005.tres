@@ -1,0 +1,26 @@
+[gd_resource type="Resource" script_class="OrderData" load_steps=2 format=3]
+
+[ext_resource path="res://scripts/data/order_data.gd" type="Script" id="1"]
+
+[resource]
+script = ExtResource("1")
+id = "agent_contract_005"
+title = "QuantumPilot Model Relay Fabric"
+description = "QuantumPilot deploys a model relay fabric with replicated units, failover fabric and measurable benchmark targets."
+client_name = "QuantumPilot Autonomous Agent"
+reward = 3700
+reputation_reward = 18
+xp_reward = 490
+deadline_days = 8
+budget = 9100
+difficulty = 1
+min_cpu_score = 248
+min_ram_gb = 256
+min_storage_gb = 4096
+min_network_mbps = 200000
+max_temperature_c = 86
+max_power_watts = 2550
+min_memory_bandwidth_gbps = 400
+min_accelerator_memory_gb = 48
+min_tensor_tflops = 1000
+requires_accelerator = true

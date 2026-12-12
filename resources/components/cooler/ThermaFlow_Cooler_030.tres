@@ -1,0 +1,17 @@
+[gd_resource type="Resource" script_class="ComponentData" load_steps=2 format=3]
+
+[ext_resource path="res://scripts/data/component_data.gd" type="Script" id="1"]
+
+[resource]
+script = ExtResource("1")
+id = "ThermaFlow_Cooler_030"
+display_name = "ThermaFlow Cooler 030"
+component_type = 8
+brand_stub = "Original Forge"
+price = 360
+socket = "S1"
+power_watts = 15
+cooling_capacity_watts = 720
+technology = "Airflow 240"
+temperature_limit_c = 74
+weight_kg = 1.2

@@ -1,0 +1,15 @@
+[gd_resource type="Resource" script_class="ComponentData" load_steps=2 format=3]
+
+[ext_resource path="res://scripts/data/component_data.gd" type="Script" id="1"]
+
+[resource]
+script = ExtResource("1")
+id = "VoltCore_PSU_051"
+display_name = "VoltCore PSU 051"
+component_type = 6
+brand_stub = "Original Forge"
+price = 792
+power_watts = 2845
+rarity = 2
+technology = "2845 W / Platinum efficiency"
+weight_kg = 3

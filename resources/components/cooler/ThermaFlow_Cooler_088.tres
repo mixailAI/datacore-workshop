@@ -1,0 +1,17 @@
+[gd_resource type="Resource" script_class="ComponentData" load_steps=2 format=3]
+
+[ext_resource path="res://scripts/data/component_data.gd" type="Script" id="1"]
+
+[resource]
+script = ExtResource("1")
+id = "ThermaFlow_Cooler_088"
+display_name = "ThermaFlow Cooler 088"
+component_type = 8
+brand_stub = "Original Forge"
+price = 882
+socket = "S2"
+power_watts = 23
+cooling_capacity_watts = 1764
+technology = "Liquid 360"
+temperature_limit_c = 76
+weight_kg = 4

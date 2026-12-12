@@ -1,0 +1,21 @@
+[gd_resource type="Resource" script_class="ComponentData" load_steps=2 format=3]
+
+[ext_resource path="res://scripts/data/component_data.gd" type="Script" id="1"]
+
+[resource]
+script = ExtResource("1")
+id = "CircuitMatrix_Board_073"
+display_name = "CircuitMatrix Board 073"
+component_type = 1
+brand_stub = "Original Forge"
+price = 1202
+socket = "S2"
+form_factor = "ATX"
+ram_type = "DDR5 ECC"
+power_watts = 61
+slot_count = 7
+pcie_generation = 5
+max_memory_gb = 256
+ecc_supported = true
+technology = "Server board / PCIe 5.0"
+weight_kg = 1.3

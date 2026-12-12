@@ -1,0 +1,18 @@
+[gd_resource type="Resource" script_class="ComponentData" load_steps=2 format=3]
+
+[ext_resource path="res://scripts/data/component_data.gd" type="Script" id="1"]
+
+[resource]
+script = ExtResource("1")
+id = "LinkTrace_Cable_045"
+display_name = "LinkTrace Cable 045"
+component_type = 10
+brand_stub = "Original Forge"
+price = 155
+cable_type = "SFP+"
+cable_length_m = 7
+connector_a = "SFP+"
+connector_b = "SFP+"
+cable_bandwidth_gbps = 25000
+technology = "Shielded SFP+ network cable / 14 m"
+weight_kg = 0.45

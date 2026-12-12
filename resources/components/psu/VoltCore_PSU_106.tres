@@ -1,0 +1,15 @@
+[gd_resource type="Resource" script_class="ComponentData" load_steps=2 format=3]
+
+[ext_resource path="res://scripts/data/component_data.gd" type="Script" id="1"]
+
+[resource]
+script = ExtResource("1")
+id = "VoltCore_PSU_106"
+display_name = "VoltCore PSU 106"
+component_type = 6
+brand_stub = "Original Forge"
+price = 1452
+power_watts = 5320
+rarity = 4
+technology = "5320 W / Titanium efficiency"
+weight_kg = 3

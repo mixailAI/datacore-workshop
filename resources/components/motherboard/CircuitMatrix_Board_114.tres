@@ -1,0 +1,21 @@
+[gd_resource type="Resource" script_class="ComponentData" load_steps=2 format=3]
+
+[ext_resource path="res://scripts/data/component_data.gd" type="Script" id="1"]
+
+[resource]
+script = ExtResource("1")
+id = "CircuitMatrix_Board_114"
+display_name = "CircuitMatrix Board 114"
+component_type = 1
+brand_stub = "Original Forge"
+price = 1776
+socket = "S2"
+form_factor = "ATX"
+ram_type = "DDR5 ECC"
+power_watts = 72
+slot_count = 8
+pcie_generation = 6
+max_memory_gb = 896
+ecc_supported = true
+technology = "Server board / PCIe 6.0"
+weight_kg = 1.4

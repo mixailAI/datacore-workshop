@@ -1,0 +1,21 @@
+[gd_resource type="Resource" script_class="ComponentData" load_steps=2 format=3]
+
+[ext_resource path="res://scripts/data/component_data.gd" type="Script" id="1"]
+
+[resource]
+script = ExtResource("1")
+id = "CircuitMatrix_Board_013"
+display_name = "CircuitMatrix Board 013"
+component_type = 1
+brand_stub = "Original Forge"
+price = 362
+socket = "S1"
+form_factor = "ATX"
+ram_type = "DDR4"
+power_watts = 61
+slot_count = 7
+pcie_generation = 4
+max_memory_gb = 256
+ecc_supported = false
+technology = "Server board / PCIe 4.0"
+weight_kg = 1.7

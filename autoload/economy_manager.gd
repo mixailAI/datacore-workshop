@@ -7,6 +7,9 @@ func purchase(component_id: String) -> bool:
 	if GameState.money < component.price:
 		return false
 	GameState.money -= component.price
-	GameState.add_inventory(component_id)
+	if component.component_type == ComponentData.ComponentType.CABLE:
+		CableManager.add_cable(component_id)
+	else:
+		GameState.add_inventory(component_id)
 	EventBus.component_purchased.emit(component_id)
 	return true

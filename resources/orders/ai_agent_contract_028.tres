@@ -1,0 +1,26 @@
+[gd_resource type="Resource" script_class="OrderData" load_steps=2 format=3]
+
+[ext_resource path="res://scripts/data/order_data.gd" type="Script" id="1"]
+
+[resource]
+script = ExtResource("1")
+id = "agent_contract_028"
+title = "TensorHarbor Render Intelligence Pod"
+description = "TensorHarbor deploys a render intelligence pod with replicated units, failover fabric and measurable benchmark targets."
+client_name = "TensorHarbor Autonomous Agent"
+reward = 7840
+reputation_reward = 21
+xp_reward = 812
+deadline_days = 9
+budget = 18760
+difficulty = 2
+min_cpu_score = 356
+min_ram_gb = 128
+min_storage_gb = 10240
+min_network_mbps = 150000
+max_temperature_c = 85
+max_power_watts = 2330
+min_memory_bandwidth_gbps = 700
+min_accelerator_memory_gb = 0
+min_tensor_tflops = 0
+requires_accelerator = false

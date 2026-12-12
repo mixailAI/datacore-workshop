@@ -9,6 +9,23 @@ var active_order_id: String = ""
 var server_build: ServerBuild = ServerBuild.new()
 var rack_capacity_u: int = 24
 var rack_used_u: int = 0
+enum GameMode {
+	FREE_NETWORK,
+	SUPPLY_COMMAND,
+	HOME_CLOUD,
+	SANDBOX
+}
+var game_mode: GameMode = GameMode.HOME_CLOUD
+var sandbox_mode: bool = false
+var cable_inventory: Dictionary = {}
+var cable_connections: Array[Dictionary] = []
+
+func _mode_name() -> String:
+	match game_mode:
+		GameMode.FREE_NETWORK: return "Свободная сеть"
+		GameMode.SUPPLY_COMMAND: return "Центральный склад"
+		GameMode.HOME_CLOUD: return "Домашняя фабрика"
+		_: return "Тихая мастерская"
 
 func add_inventory(component_id: String, amount: int = 1) -> void:
 	inventory[component_id] = int(inventory.get(component_id, 0)) + amount

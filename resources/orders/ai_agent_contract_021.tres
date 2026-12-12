@@ -1,0 +1,26 @@
+[gd_resource type="Resource" script_class="OrderData" load_steps=2 format=3]
+
+[ext_resource path="res://scripts/data/order_data.gd" type="Script" id="1"]
+
+[resource]
+script = ExtResource("1")
+id = "agent_contract_021"
+title = "NeuralNexus Ai Training Cluster"
+description = "NeuralNexus deploys a AI training cluster with replicated units, failover fabric and measurable benchmark targets."
+client_name = "NeuralNexus Autonomous Agent"
+reward = 6580
+reputation_reward = 20
+xp_reward = 714
+deadline_days = 13
+budget = 15820
+difficulty = 2
+min_cpu_score = 320
+min_ram_gb = 256
+min_storage_gb = 6144
+min_network_mbps = 100000
+max_temperature_c = 84
+max_power_watts = 2550
+min_memory_bandwidth_gbps = 500
+min_accelerator_memory_gb = 64
+min_tensor_tflops = 800
+requires_accelerator = true

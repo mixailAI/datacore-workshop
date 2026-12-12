@@ -7,6 +7,9 @@ extends CharacterBody3D
 @onready var ray: RayCast3D = $Head/Camera3D/RayCast3D
 
 var controls_enabled: bool = true
+var mobile_move: Vector2 = Vector2.ZERO
+var sprint_requested: bool = false
+var sprint_speed: float = 8.2
 
 func _ready() -> void:
 	Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
@@ -32,11 +35,13 @@ func _physics_process(_delta: float) -> void:
 		velocity = Vector3.ZERO
 		return
 	var input_vector: Vector2 = Input.get_vector("move_left", "move_right", "move_forward", "move_backward")
+	input_vector = input_vector if input_vector != Vector2.ZERO else mobile_move
 	var direction: Vector3 = (transform.basis * Vector3(input_vector.x, 0.0, input_vector.y)).normalized()
 	if not is_on_floor():
 		velocity.y -= 18.0 * _delta
 	else:
 		velocity.y = 0.0
-	velocity.x = direction.x * walk_speed
-	velocity.z = direction.z * walk_speed
+	var speed: float = sprint_speed if sprint_requested or Input.is_key_pressed(KEY_SHIFT) else walk_speed
+	velocity.x = direction.x * speed
+	velocity.z = direction.z * speed
 	move_and_slide()

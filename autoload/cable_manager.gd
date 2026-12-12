@@ -1,0 +1,61 @@
+extends Node
+
+const POWER_TYPES: Array[String] = ["C13", "C19", "CPU8", "GPU16"]
+const NETWORK_TYPES: Array[String] = ["RJ45", "SFP+", "SFP28", "QSFP28"]
+
+var connected_power: Dictionary = {}
+var connected_network: Dictionary = {}
+
+func add_cable(component_id: String, quantity: int = 1) -> void:
+	GameState.cable_inventory[component_id] = int(GameState.cable_inventory.get(component_id, 0)) + quantity
+
+func remove_cable(component_id: String, quantity: int = 1) -> bool:
+	var count: int = int(GameState.cable_inventory.get(component_id, 0))
+	if count < quantity:
+		return false
+	count -= quantity
+	if count <= 0:
+		GameState.cable_inventory.erase(component_id)
+	else:
+		GameState.cable_inventory[component_id] = count
+	return true
+
+func route_cable(source: String, destination: String, cable_id: String) -> Dictionary:
+	var cable: ComponentData = ComponentDatabase.get_component(cable_id)
+	if cable == null:
+		return {"success": false, "reason": "Unknown cable"}
+	if not remove_cable(cable_id):
+		return {"success": false, "reason": "Cable is not in inventory"}
+	var connection: Dictionary = {
+		"id": cable_id,
+		"source": source,
+		"destination": destination,
+		"type": cable.cable_type,
+		"length_m": cable.cable_length_m
+	}
+	GameState.cable_connections.append(connection)
+	if cable.cable_type in NETWORK_TYPES:
+		connected_network[source + ":" + destination] = cable_id
+	else:
+		connected_power[source + ":" + destination] = cable_id
+	return {"success": true, "reason": "Cable routed", "connection": connection}
+
+func remove_connection(connection_index: int) -> bool:
+	if connection_index < 0 or connection_index >= GameState.cable_connections.size():
+		return false
+	var connection: Dictionary = GameState.cable_connections[connection_index]
+	add_cable(str(connection["id"]))
+	GameState.cable_connections.remove_at(connection_index)
+	return true
+
+func power_connected() -> bool:
+	for connection: Dictionary in GameState.cable_connections:
+		if str(connection["type"]) in POWER_TYPES:
+			return true
+	return false
+
+func network_connected() -> bool:
+	for connection: Dictionary in GameState.cable_connections:
+		if str(connection["type"]) in NETWORK_TYPES:
+			return true
+	return false

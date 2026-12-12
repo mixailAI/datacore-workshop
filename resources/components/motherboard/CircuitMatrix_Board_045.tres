@@ -1,0 +1,21 @@
+[gd_resource type="Resource" script_class="ComponentData" load_steps=2 format=3]
+
+[ext_resource path="res://scripts/data/component_data.gd" type="Script" id="1"]
+
+[resource]
+script = ExtResource("1")
+id = "CircuitMatrix_Board_045"
+display_name = "CircuitMatrix Board 045"
+component_type = 1
+brand_stub = "Original Forge"
+price = 810
+socket = "S1"
+form_factor = "ATX"
+ram_type = "DDR5 ECC"
+power_watts = 63
+slot_count = 4
+pcie_generation = 4
+max_memory_gb = 1280
+ecc_supported = true
+technology = "Server board / PCIe 4.0"
+weight_kg = 1.7

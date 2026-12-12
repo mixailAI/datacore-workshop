@@ -1,0 +1,26 @@
+[gd_resource type="Resource" script_class="OrderData" load_steps=2 format=3]
+
+[ext_resource path="res://scripts/data/order_data.gd" type="Script" id="1"]
+
+[resource]
+script = ExtResource("1")
+id = "agent_contract_053"
+title = "VertexMind Video Vision Node"
+description = "VertexMind deploys a video vision node with replicated units, failover fabric and measurable benchmark targets."
+client_name = "VertexMind Autonomous Agent"
+reward = 12340
+reputation_reward = 24
+xp_reward = 1162
+deadline_days = 12
+budget = 29260
+difficulty = 4
+min_cpu_score = 464
+min_ram_gb = 256
+min_storage_gb = 10240
+min_network_mbps = 200000
+max_temperature_c = 86
+max_power_watts = 2550
+min_memory_bandwidth_gbps = 700
+min_accelerator_memory_gb = 96
+min_tensor_tflops = 1000
+requires_accelerator = true

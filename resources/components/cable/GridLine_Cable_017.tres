@@ -1,0 +1,17 @@
+[gd_resource type="Resource" script_class="ComponentData" load_steps=2 format=3]
+
+[ext_resource path="res://scripts/data/component_data.gd" type="Script" id="1"]
+
+[resource]
+script = ExtResource("1")
+id = "GridLine_Cable_017"
+display_name = "GridLine Cable 017"
+component_type = 10
+brand_stub = "Original Forge"
+price = 49
+cable_type = "C19"
+cable_length_m = 3
+connector_a = "C19"
+connector_b = "PDU"
+technology = "Redundant C19 power cable / 6 m"
+weight_kg = 0.65

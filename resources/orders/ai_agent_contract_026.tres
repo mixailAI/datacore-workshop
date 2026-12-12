@@ -1,0 +1,26 @@
+[gd_resource type="Resource" script_class="OrderData" load_steps=2 format=3]
+
+[ext_resource path="res://scripts/data/order_data.gd" type="Script" id="1"]
+
+[resource]
+script = ExtResource("1")
+id = "agent_contract_026"
+title = "CloudArchitect Edge Intelligence Rack"
+description = "CloudArchitect deploys a edge intelligence rack with replicated units, failover fabric and measurable benchmark targets."
+client_name = "CloudArchitect Autonomous Agent"
+reward = 7480
+reputation_reward = 21
+xp_reward = 784
+deadline_days = 7
+budget = 17920
+difficulty = 2
+min_cpu_score = 338
+min_ram_gb = 384
+min_storage_gb = 6144
+min_network_mbps = 200000
+max_temperature_c = 86
+max_power_watts = 1890
+min_memory_bandwidth_gbps = 500
+min_accelerator_memory_gb = 64
+min_tensor_tflops = 700
+requires_accelerator = true

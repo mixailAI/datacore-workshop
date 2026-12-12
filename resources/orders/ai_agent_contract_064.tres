@@ -1,0 +1,26 @@
+[gd_resource type="Resource" script_class="OrderData" load_steps=2 format=3]
+
+[ext_resource path="res://scripts/data/order_data.gd" type="Script" id="1"]
+
+[resource]
+script = ExtResource("1")
+id = "agent_contract_064"
+title = "SynapseLab Scientific Hpc Pod"
+description = "SynapseLab deploys a scientific HPC pod with replicated units, failover fabric and measurable benchmark targets."
+client_name = "SynapseLab Autonomous Agent"
+reward = 14320
+reputation_reward = 26
+xp_reward = 1316
+deadline_days = 12
+budget = 33880
+difficulty = 5
+min_cpu_score = 518
+min_ram_gb = 128
+min_storage_gb = 12288
+min_network_mbps = 150000
+max_temperature_c = 85
+max_power_watts = 1450
+min_memory_bandwidth_gbps = 800
+min_accelerator_memory_gb = 0
+min_tensor_tflops = 0
+requires_accelerator = false

@@ -1,0 +1,20 @@
+[gd_resource type="Resource" script_class="ComponentData" load_steps=2 format=3]
+
+[ext_resource path="res://scripts/data/component_data.gd" type="Script" id="1"]
+
+[resource]
+script = ExtResource("1")
+id = "Nova_Accelerator_052"
+display_name = "Nova Accelerator 052"
+component_type = 4
+brand_stub = "Original Forge"
+price = 3096
+power_watts = 636
+performance_score = 480
+accelerator_memory_gb = 88
+memory_bandwidth_gbps = 4008
+tensor_tflops = 484
+pcie_generation = 5
+technology = "HBM3e accelerator / 88 GB"
+temperature_limit_c = 86
+weight_kg = 3.833

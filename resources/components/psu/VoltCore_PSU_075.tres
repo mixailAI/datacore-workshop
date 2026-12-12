@@ -1,0 +1,15 @@
+[gd_resource type="Resource" script_class="ComponentData" load_steps=2 format=3]
+
+[ext_resource path="res://scripts/data/component_data.gd" type="Script" id="1"]
+
+[resource]
+script = ExtResource("1")
+id = "VoltCore_PSU_075"
+display_name = "VoltCore PSU 075"
+component_type = 6
+brand_stub = "Original Forge"
+price = 1080
+power_watts = 3925
+rarity = 3
+technology = "3925 W / Platinum efficiency"
+weight_kg = 2

@@ -1,0 +1,26 @@
+[gd_resource type="Resource" script_class="OrderData" load_steps=2 format=3]
+
+[ext_resource path="res://scripts/data/order_data.gd" type="Script" id="1"]
+
+[resource]
+script = ExtResource("1")
+id = "agent_contract_010"
+title = "CognitionGrid Data Governance Cluster"
+description = "CognitionGrid deploys a data governance cluster with replicated units, failover fabric and measurable benchmark targets."
+client_name = "CognitionGrid Autonomous Agent"
+reward = 4600
+reputation_reward = 19
+xp_reward = 560
+deadline_days = 13
+budget = 11200
+difficulty = 1
+min_cpu_score = 266
+min_ram_gb = 384
+min_storage_gb = 4096
+min_network_mbps = 150000
+max_temperature_c = 85
+max_power_watts = 1890
+min_memory_bandwidth_gbps = 400
+min_accelerator_memory_gb = 48
+min_tensor_tflops = 900
+requires_accelerator = true

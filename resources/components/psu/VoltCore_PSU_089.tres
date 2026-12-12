@@ -1,0 +1,15 @@
+[gd_resource type="Resource" script_class="ComponentData" load_steps=2 format=3]
+
+[ext_resource path="res://scripts/data/component_data.gd" type="Script" id="1"]
+
+[resource]
+script = ExtResource("1")
+id = "VoltCore_PSU_089"
+display_name = "VoltCore PSU 089"
+component_type = 6
+brand_stub = "Original Forge"
+price = 1248
+power_watts = 4555
+rarity = 3
+technology = "4555 W / Titanium efficiency"
+weight_kg = 6

@@ -1,0 +1,26 @@
+[gd_resource type="Resource" script_class="OrderData" load_steps=2 format=3]
+
+[ext_resource path="res://scripts/data/order_data.gd" type="Script" id="1"]
+
+[resource]
+script = ExtResource("1")
+id = "agent_contract_007"
+title = "DeepRelay Enterprise Llm Gateway"
+description = "DeepRelay deploys a enterprise LLM gateway with replicated units, failover fabric and measurable benchmark targets."
+client_name = "DeepRelay Autonomous Agent"
+reward = 4060
+reputation_reward = 18
+xp_reward = 518
+deadline_days = 10
+budget = 9940
+difficulty = 1
+min_cpu_score = 248
+min_ram_gb = 512
+min_storage_gb = 8192
+min_network_mbps = 150000
+max_temperature_c = 85
+max_power_watts = 2990
+min_memory_bandwidth_gbps = 600
+min_accelerator_memory_gb = 80
+min_tensor_tflops = 600
+requires_accelerator = true

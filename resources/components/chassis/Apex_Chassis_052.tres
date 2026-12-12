@@ -1,0 +1,17 @@
+[gd_resource type="Resource" script_class="ComponentData" load_steps=2 format=3]
+
+[ext_resource path="res://scripts/data/component_data.gd" type="Script" id="1"]
+
+[resource]
+script = ExtResource("1")
+id = "Apex_Chassis_052"
+display_name = "Apex Chassis 052"
+component_type = 7
+brand_stub = "Original Forge"
+price = 1134
+form_factor = "E-ATX"
+slot_count = 1
+weight_kg = 9
+temperature_limit_c = 81
+compatibility_tags = ["ATX", "E-ATX"]
+technology = "Chassis / 1U / tool-less rail"

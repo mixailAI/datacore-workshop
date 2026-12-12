@@ -42,6 +42,18 @@ func _ready() -> void:
 	var undersized_power_result: Dictionary = CompatibilityEngine.validate(ai_build, ComponentDatabase)
 	assert(not undersized_power_result["valid"], "An accelerator build must reject an undersized PSU")
 
+	var cable_count: int = 0
+	for component: ComponentData in ComponentDatabase.get_all_components():
+		if component.component_type == ComponentData.ComponentType.CABLE:
+			cable_count += 1
+	print("Cable catalog count: ", cable_count)
+	assert(cable_count >= 120, "The cable catalog must contain at least 120 parts")
+	CableManager.add_cable("LinkTrace_Cable_003")
+	var cable_result: Dictionary = CableManager.route_cable("Server NIC", "Fabric Switch", "LinkTrace_Cable_003")
+	assert(cable_result["success"], "A network cable should be routable")
+	assert(CableManager.network_connected(), "Network cable state should be connected")
+	CableManager.remove_connection(GameState.cable_connections.size() - 1)
+
 	var original_money: int = GameState.money
 	GameState.money = 0
 	assert(not EconomyManager.purchase("cpu_helios"), "Purchase must fail with insufficient funds")

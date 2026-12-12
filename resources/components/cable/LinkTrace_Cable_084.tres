@@ -1,0 +1,18 @@
+[gd_resource type="Resource" script_class="ComponentData" load_steps=2 format=3]
+
+[ext_resource path="res://scripts/data/component_data.gd" type="Script" id="1"]
+
+[resource]
+script = ExtResource("1")
+id = "LinkTrace_Cable_084"
+display_name = "LinkTrace Cable 084"
+component_type = 10
+brand_stub = "Original Forge"
+price = 272
+cable_type = "RJ45"
+cable_length_m = 2.5
+connector_a = "RJ45"
+connector_b = "RJ45"
+cable_bandwidth_gbps = 10000
+technology = "Shielded RJ45 network cable / 5 m"
+weight_kg = 0.4

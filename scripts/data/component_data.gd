@@ -51,3 +51,8 @@ enum ComponentType {
 @export var temperature_limit_c: int = 85
 @export var weight_kg: float = 0.0
 @export var compatibility_tags: Array[String] = []
+@export var cable_type: String = ""
+@export var cable_length_m: float = 0.0
+@export var connector_a: String = ""
+@export var connector_b: String = ""
+@export var cable_bandwidth_gbps: int = 0
