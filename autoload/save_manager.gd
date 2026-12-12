@@ -20,7 +20,9 @@ func save_game() -> bool:
 		"game_mode": int(GameState.game_mode),
 		"sandbox_mode": GameState.sandbox_mode,
 		"cable_inventory": GameState.cable_inventory,
-		"cable_connections": GameState.cable_connections
+		"cable_connections": GameState.cable_connections,
+		"rack_used_u": GameState.rack_used_u,
+		"rack_servers": GameState.rack_servers
 	}
 	var file: FileAccess = FileAccess.open(SAVE_PATH, FileAccess.WRITE)
 	if file == null:
@@ -61,6 +63,8 @@ func load_game() -> bool:
 	GameState.sandbox_mode = bool(data.get("sandbox_mode", false))
 	GameState.cable_inventory = data.get("cable_inventory", {}).duplicate(true)
 	GameState.cable_connections = data.get("cable_connections", []).duplicate(true)
+	GameState.rack_used_u = int(data.get("rack_used_u", 0))
+	GameState.rack_servers = data.get("rack_servers", []).duplicate(true)
 	EventBus.inventory_changed.emit()
 	EventBus.build_changed.emit()
 	return true

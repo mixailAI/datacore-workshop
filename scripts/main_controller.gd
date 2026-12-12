@@ -25,6 +25,7 @@ var mobile_right: Button
 var mobile_sprint: Button
 var bench_slot_nodes: Dictionary = {}
 var bench_slot_positions: Dictionary = {}
+var rack_slot_nodes: Array[Node3D] = []
 
 func _ready() -> void:
 	_build_room()
@@ -38,6 +39,7 @@ func _ready() -> void:
 		if OrderManager.get_order(GameState.active_order_id) == null:
 			OrderManager.select_order(ORDER_ID)
 	_sync_build_from_state()
+	_sync_rack_visuals()
 	_refresh_hud()
 	_show_mode_menu()
 
@@ -996,6 +998,7 @@ func _show_build() -> void:
 	check.add_theme_color_override("font_color", Color(0.55, 0.9, 0.68) if result["valid"] else Color(1.0, 0.72, 0.45))
 	panel_content.add_child(check)
 	_add_button("ТЕСТИРОВАТЬ СБОРКУ", _run_test)
+	_add_button("УСТАНОВИТЬ СЕРВЕР В СТОЙКУ", _install_server_to_rack)
 	_add_button("Закрыть", _close_panel)
 
 func _apply_thermal_paste() -> void:
@@ -1029,6 +1032,67 @@ func _install_fasteners() -> void:
 	else:
 		_set_status("Закреплен фиксатор %s из 8" % GameState.server_build.fasteners_installed)
 	_open_panel("build")
+
+func _install_server_to_rack() -> void:
+	var result: Dictionary = CompatibilityEngine.validate(GameState.server_build, ComponentDatabase)
+	if not result["valid"]:
+		_set_status("Сервер нельзя установить: " + "\n".join(result["errors"]))
+		_open_panel("build")
+		return
+	if GameState.rack_used_u + 2 > GameState.rack_capacity_u:
+		_set_status("В стойке недостаточно свободных юнитов")
+		_open_panel("build")
+		return
+	if not CableManager.power_connected() or not CableManager.network_connected():
+		_set_status("Перед установкой нужны силовой PDU и сетевой Fabric кабель")
+		_open_panel("build")
+		return
+	var server_index: int = GameState.rack_servers.size()
+	GameState.rack_servers.append({
+		"name": "Node-" + str(server_index + 1).pad_zeros(2),
+		"build": GameState.server_build.parts.duplicate(true),
+		"power_watts": result["estimated_power"],
+		"u": 2,
+		"online": true
+	})
+	GameState.rack_used_u += 2
+	_spawn_rack_server(server_index)
+	_set_status("Сервер установлен в стойку на 2U")
+	_open_panel("build")
+
+func _spawn_rack_server(index: int) -> void:
+	var server: MeshInstance3D = MeshInstance3D.new()
+	server.name = "RackServer_%s" % index
+	var mesh: BoxMesh = BoxMesh.new()
+	mesh.size = Vector3(0.82, 0.34, 0.66)
+	server.mesh = mesh
+	server.position = Vector3(4.0, -0.44 + float(index % 10) * 0.27, 1.96)
+	server.material_override = MATERIALS.make_surface(Color(0.10, 0.16, 0.22), "steel", 0.72, 0.26)
+	add_child(server)
+	for led_index: int in range(4):
+		var led: MeshInstance3D = MeshInstance3D.new()
+		var led_mesh: BoxMesh = BoxMesh.new()
+		led_mesh.size = Vector3(0.025, 0.025, 0.012)
+		led.mesh = led_mesh
+		led.position = Vector3(-0.28 + float(led_index) * 0.11, 0.0, 0.34)
+		led.material_override = MATERIALS.make_emissive(Color(0.15, 0.92, 0.68) if led_index != 2 else Color(0.25, 0.55, 1.0), 1.8)
+		server.add_child(led)
+	var fan: MeshInstance3D = MeshInstance3D.new()
+	var fan_mesh: CylinderMesh = CylinderMesh.new()
+	fan_mesh.top_radius = 0.08
+	fan_mesh.bottom_radius = 0.08
+	fan_mesh.height = 0.018
+	fan.mesh = fan_mesh
+	fan.position = Vector3(0.24, 0.0, 0.34)
+	fan.rotation.x = deg_to_rad(90.0)
+	fan.material_override = MATERIALS.make_surface(Color(0.05, 0.09, 0.13), "rubber", 0.25, 0.32)
+	server.add_child(fan)
+	rack_slot_nodes.append(server)
+
+func _sync_rack_visuals() -> void:
+	for index: int in range(GameState.rack_servers.size()):
+		if not has_node("RackServer_%s" % index):
+			_spawn_rack_server(index)
 
 func _slot_for(component: ComponentData) -> String:
 	match component.component_type:
@@ -1077,6 +1141,13 @@ func _run_test() -> void:
 	var cpu: ComponentData = ComponentDatabase.get_component(GameState.server_build.get_part_id("cpu"))
 	if cpu != null:
 		result["performance"] = cpu.performance_score
+	result["fan_rpm"] = 0
+	if compatibility["valid"]:
+		result["fan_rpm"] = 950 + int(result["temperature_c"] * 48)
+	result["rack_nodes"] = GameState.rack_servers.size()
+	result["rack_used_u"] = GameState.rack_used_u
+	result["power_redundant"] = CableManager.power_connected() and int(compatibility["estimated_power"]) < 1600
+	result["network_redundant"] = CableManager.network_connected()
 	result["success"] = compatibility["valid"] and result["temperature_c"] <= 82
 	if result["temperature_c"] > 82:
 		result["errors"].append("Перегрев: температура превышает 82 C")
@@ -1097,6 +1168,12 @@ func _show_diagnostics_result(result: Dictionary) -> void:
 		result["estimated_power"],
 		result["performance"]
 	]
+	if result.has("fan_rpm"):
+		text.text += "\nFan RPM   %s\nRack nodes   %s / 12\nRack U used   %s / %s\nPower redundancy   %s\nFabric redundancy   %s" % [
+			result["fan_rpm"], result["rack_nodes"], result["rack_used_u"], GameState.rack_capacity_u,
+			"OK" if result["power_redundant"] else "FAIL",
+			"OK" if result["network_redundant"] else "FAIL"
+		]
 	text.add_theme_font_size_override("font_size", 16)
 	text.add_theme_color_override("font_color", Color(0.78, 0.89, 0.95))
 	if not result["errors"].is_empty():

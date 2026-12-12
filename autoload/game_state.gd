@@ -9,6 +9,7 @@ var active_order_id: String = ""
 var server_build: ServerBuild = ServerBuild.new()
 var rack_capacity_u: int = 24
 var rack_used_u: int = 0
+var rack_servers: Array[Dictionary] = []
 enum GameMode {
 	FREE_NETWORK,
 	SUPPLY_COMMAND,

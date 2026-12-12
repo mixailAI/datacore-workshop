@@ -64,6 +64,10 @@ func _ready() -> void:
 	assert(CableManager.network_connected(), "Network cable state should be connected")
 	CableManager.remove_connection(GameState.cable_connections.size() - 1)
 
+	GameState.rack_servers.clear()
+	GameState.rack_used_u = 0
+	assert(GameState.rack_capacity_u >= 24, "Rack capacity must support at least 24 U")
+
 	var original_money: int = GameState.money
 	GameState.money = 0
 	assert(not EconomyManager.purchase("cpu_helios"), "Purchase must fail with insufficient funds")
