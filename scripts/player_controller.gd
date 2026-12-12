@@ -13,6 +13,7 @@ var sprint_speed: float = 8.2
 var held_item: RigidBody3D
 var grab_distance: float = 2.6
 var hold_distance: float = 2.0
+var mobile_look_sensitivity: float = 0.004
 
 func _ready() -> void:
 	Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
@@ -27,6 +28,10 @@ func _unhandled_input(event: InputEvent) -> void:
 	if event is InputEventMouseMotion and Input.mouse_mode == Input.MOUSE_MODE_CAPTURED:
 		rotate_y(-event.relative.x * mouse_sensitivity)
 		head.rotate_x(-event.relative.y * mouse_sensitivity)
+		head.rotation.x = clampf(head.rotation.x, deg_to_rad(-80.0), deg_to_rad(80.0))
+	elif event is InputEventScreenDrag and controls_enabled:
+		rotate_y(-event.relative.x * mobile_look_sensitivity)
+		head.rotate_x(-event.relative.y * mobile_look_sensitivity)
 		head.rotation.x = clampf(head.rotation.x, deg_to_rad(-80.0), deg_to_rad(80.0))
 	if event.is_action_pressed("interact") and ray.is_colliding():
 		var target: Object = ray.get_collider()

@@ -94,6 +94,7 @@ func _build_room() -> void:
 	_add_high_detail_infrastructure()
 	_add_premium_datacenter_layout()
 	var environment: WorldEnvironment = WorldEnvironment.new()
+	environment.add_to_group("world_environment")
 	var env: Environment = Environment.new()
 	env.background_mode = Environment.BG_COLOR
 	env.background_color = Color(0.012, 0.022, 0.04)
@@ -625,6 +626,12 @@ func _build_ui() -> void:
 	footer.add_theme_color_override("font_color", Color(0.34, 0.49, 0.59))
 	root.add_child(footer)
 	_build_mobile_controls()
+	var quality_button: Button = Button.new()
+	quality_button.text = "ГРАФИКА: " + GraphicsManager.Quality.keys()[int(GraphicsManager.quality)]
+	quality_button.position = Vector2(1068.0, 16.0)
+	quality_button.custom_minimum_size = Vector2(194.0, 42.0)
+	quality_button.pressed.connect(_cycle_graphics_quality)
+	root.add_child(quality_button)
 
 func _show_mode_menu() -> void:
 	if ui_root == null:
@@ -730,6 +737,12 @@ func _build_mobile_controls() -> void:
 		joystick.visible = false
 		grid.visible = false
 		mobile_sprint.visible = false
+		mobile_interact.visible = false
+
+func _cycle_graphics_quality() -> void:
+	var next_quality: int = (int(GraphicsManager.quality) + 1) % 4
+	GraphicsManager.set_quality(next_quality as GraphicsManager.Quality)
+	_set_status("Графический профиль: " + GraphicsManager.Quality.keys()[next_quality])
 
 func _mobile_button(text: String) -> Button:
 	var button: Button = Button.new()

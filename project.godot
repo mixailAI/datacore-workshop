@@ -15,6 +15,7 @@ EconomyManager="*res://autoload/economy_manager.gd"
 OrderManager="*res://autoload/order_manager.gd"
 SaveManager="*res://autoload/save_manager.gd"
 CableManager="*res://autoload/cable_manager.gd"
+GraphicsManager="*res://autoload/graphics_manager.gd"
 
 [display]
 
@@ -39,3 +40,4 @@ cancel={"deadzone":0.5,"events":[{"physical_keycode":4194305,"type":"InputEventK
 toggle_inventory={"deadzone":0.5,"events":[{"physical_keycode":73,"type":"InputEventKey","unicode":105}]}
 toggle_terminal={"deadzone":0.5,"events":[{"physical_keycode":84,"type":"InputEventKey","unicode":116}]}
 grab={"deadzone":0.5,"events":[{"physical_keycode":70,"type":"InputEventKey","unicode":102}]}
+sprint={"deadzone":0.5,"events":[{"physical_keycode":4194325,"type":"InputEventKey","unicode":0}]}
