@@ -26,6 +26,7 @@ var mobile_sprint: Button
 var bench_slot_nodes: Dictionary = {}
 var bench_slot_positions: Dictionary = {}
 var rack_slot_nodes: Array[Node3D] = []
+var animated_fans: Array[MeshInstance3D] = []
 
 func _ready() -> void:
 	_build_room()
@@ -46,6 +47,8 @@ func _ready() -> void:
 func _process(_delta: float) -> void:
 	if player == null:
 		return
+	for fan: MeshInstance3D in animated_fans:
+		fan.rotate_z(_delta * 2.8)
 	var ray: RayCast3D = player.get_node("Head/Camera3D/RayCast3D")
 	if ray.is_colliding() and ray.get_collider().has_meta("station_name"):
 		prompt.text = "[E] " + str(ray.get_collider().get_meta("station_name"))
@@ -89,6 +92,7 @@ func _build_room() -> void:
 	_add_box("CableTray_Back", Vector3(9.0, 0.12, 0.18), Vector3(0.0, 3.45, -5.68), Color(0.16, 0.22, 0.29), false, "steel")
 	_add_box("CableTray_Left", Vector3(0.18, 0.12, 8.0), Vector3(-5.65, 3.45, -1.6), Color(0.16, 0.22, 0.29), false, "steel")
 	_add_high_detail_infrastructure()
+	_add_premium_datacenter_layout()
 	var environment: WorldEnvironment = WorldEnvironment.new()
 	var env: Environment = Environment.new()
 	env.background_mode = Environment.BG_COLOR
@@ -97,9 +101,11 @@ func _build_room() -> void:
 	env.ambient_light_color = Color(0.42, 0.58, 0.76)
 	env.ambient_light_energy = 0.8
 	env.tonemap_mode = Environment.TONE_MAPPER_FILMIC
+	env.tonemap_exposure = 1.12
+	env.tonemap_white = 6.0
 	env.glow_enabled = true
-	env.glow_intensity = 0.42
-	env.glow_strength = 0.65
+	env.glow_intensity = 0.64
+	env.glow_strength = 0.82
 	env.ssao_enabled = true
 	env.ssao_radius = 1.8
 	env.ssao_intensity = 1.65
@@ -112,6 +118,10 @@ func _build_room() -> void:
 	env.fog_light_energy = 0.28
 	env.fog_density = 0.008
 	env.fog_sky_affect = 0.12
+	env.adjustment_enabled = true
+	env.adjustment_brightness = 1.06
+	env.adjustment_contrast = 1.14
+	env.adjustment_saturation = 1.18
 	environment.environment = env
 	add_child(environment)
 	var light: DirectionalLight3D = DirectionalLight3D.new()
@@ -139,6 +149,87 @@ func _add_more_room_detail() -> void:
 		_add_box("SpareRackFrame_%s" % index, Vector3(1.5, 2.9, 0.12), Vector3(rack_x, 1.45, 5.62), Color(0.10, 0.14, 0.19), false, "steel")
 		for unit: int in range(5):
 			_add_box("SpareRackUnit_%s_%s" % [index, unit], Vector3(1.18, 0.25, 0.10), Vector3(rack_x, 0.40 + float(unit) * 0.48, 5.49), Color(0.16, 0.21, 0.28), false, "steel")
+
+func _add_premium_datacenter_layout() -> void:
+	# Aisle-defining server galleries make the room read as a real data hall,
+	# rather than a collection of isolated props.
+	for row: int in range(2):
+		var row_x: float = -5.8 + float(row) * 11.6
+		for rack_index: int in range(4):
+			var rack_z: float = -4.2 + float(rack_index) * 1.72
+			var rack: StaticBody3D = StaticBody3D.new()
+			rack.name = "PremiumRack_%s_%s" % [row, rack_index]
+			rack.position = Vector3(row_x, 1.55, rack_z)
+			add_child(rack)
+
+			var frame: MeshInstance3D = MeshInstance3D.new()
+			var frame_mesh: BoxMesh = BoxMesh.new()
+			frame_mesh.size = Vector3(1.22, 3.10, 1.02)
+			frame.mesh = frame_mesh
+			frame.material_override = MATERIALS.make_surface(Color(0.075, 0.11, 0.15), "steel", 0.82, 0.20)
+			rack.add_child(frame)
+
+			var collision: CollisionShape3D = CollisionShape3D.new()
+			var shape: BoxShape3D = BoxShape3D.new()
+			shape.size = frame_mesh.size
+			collision.shape = shape
+			rack.add_child(collision)
+
+			for unit: int in range(10):
+				var server: MeshInstance3D = MeshInstance3D.new()
+				var server_mesh: BoxMesh = BoxMesh.new()
+				server_mesh.size = Vector3(0.96, 0.19, 0.10)
+				server.mesh = server_mesh
+				server.position = Vector3(0.0, -1.25 + float(unit) * 0.27, 0.56)
+				server.material_override = MATERIALS.make_surface(Color(0.09, 0.14, 0.20), "steel", 0.68, 0.27)
+				rack.add_child(server)
+
+				for led: int in range(5):
+					var status_led: MeshInstance3D = MeshInstance3D.new()
+					var led_mesh: BoxMesh = BoxMesh.new()
+					led_mesh.size = Vector3(0.018, 0.018, 0.010)
+					status_led.mesh = led_mesh
+					status_led.position = Vector3(-0.38 + float(led) * 0.08, server.position.y, 0.62)
+					status_led.material_override = MATERIALS.make_emissive(
+						Color(0.18, 0.95, 0.72) if led != 3 else Color(0.25, 0.48, 1.0),
+						2.2
+					)
+					rack.add_child(status_led)
+
+			var front_fan: MeshInstance3D = MeshInstance3D.new()
+			var fan_mesh: CylinderMesh = CylinderMesh.new()
+			fan_mesh.top_radius = 0.34
+			fan_mesh.bottom_radius = 0.34
+			fan_mesh.height = 0.026
+			front_fan.mesh = fan_mesh
+			front_fan.rotation.x = deg_to_rad(90.0)
+			front_fan.position = Vector3(0.0, -1.52, 0.64)
+			front_fan.material_override = MATERIALS.make_surface(Color(0.045, 0.07, 0.10), "rubber", 0.20, 0.36)
+			rack.add_child(front_fan)
+			animated_fans.append(front_fan)
+
+	# Neon-lit architectural spine over the aisles.
+	for spine: int in range(5):
+		var spine_x: float = -6.8 + float(spine) * 3.4
+		var beam: MeshInstance3D = MeshInstance3D.new()
+		var beam_mesh: BoxMesh = BoxMesh.new()
+		beam_mesh.size = Vector3(0.12, 0.10, 10.2)
+		beam.mesh = beam_mesh
+		beam.position = Vector3(spine_x, 4.36, 0.0)
+		beam.material_override = MATERIALS.make_emissive(Color(0.08, 0.52, 0.78), 1.15)
+		add_child(beam)
+
+	# Large room signage gives a physical identity to the scene.
+	var signage: Label3D = Label3D.new()
+	signage.text = "NEXUS // CORE HALL"
+	signage.position = Vector3(0.0, 4.24, -6.82)
+	signage.font_size = 48
+	signage.modulate = Color(0.18, 0.72, 0.92)
+	signage.outline_modulate = Color(0.015, 0.035, 0.055)
+	signage.outline_size = 8
+	signage.pixel_size = 0.012
+	signage.billboard = BaseMaterial3D.BILLBOARD_DISABLED
+	add_child(signage)
 
 func _add_high_detail_infrastructure() -> void:
 	# Raised-floor service panels and illuminated aisle markings.
@@ -364,6 +455,9 @@ func _build_player() -> void:
 	var camera: Camera3D = Camera3D.new()
 	camera.name = "Camera3D"
 	camera.current = true
+	camera.fov = 78.0
+	camera.near = 0.055
+	camera.far = 180.0
 	head.add_child(camera)
 	var ray: RayCast3D = RayCast3D.new()
 	ray.name = "RayCast3D"
@@ -383,6 +477,30 @@ func _build_ui() -> void:
 	root.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	root.theme = _make_ui_theme()
 	layer.add_child(root)
+
+	var vignette: ColorRect = ColorRect.new()
+	vignette.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	vignette.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	var vignette_shader: Shader = Shader.new()
+	vignette_shader.code = "shader_type canvas_item;\nvoid fragment(){\nvec2 p=UV*2.0-1.0;\nfloat r=dot(p,p);\nCOLOR=vec4(0.006,0.015,0.028,smoothstep(0.55,1.65,r)*0.72);\n}"
+	var vignette_material: ShaderMaterial = ShaderMaterial.new()
+	vignette_material.shader = vignette_shader
+	vignette.material = vignette_material
+	root.add_child(vignette)
+
+	var crosshair: Label = Label.new()
+	crosshair.text = "＋"
+	crosshair.set_anchors_preset(Control.PRESET_CENTER)
+	crosshair.offset_left = -12.0
+	crosshair.offset_top = -18.0
+	crosshair.offset_right = 12.0
+	crosshair.offset_bottom = 18.0
+	crosshair.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	crosshair.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	crosshair.add_theme_font_size_override("font_size", 18)
+	crosshair.add_theme_color_override("font_color", Color(0.68, 0.93, 1.0, 0.82))
+	crosshair.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	root.add_child(crosshair)
 
 	var top_bar: PanelContainer = PanelContainer.new()
 	top_bar.position = Vector2(18.0, 16.0)
