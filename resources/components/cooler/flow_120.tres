@@ -11,4 +11,6 @@ brand_stub = "Cold Current"
 price = 90
 socket = "S1"
 power_watts = 12
+cooling_capacity_watts = 150
+technology = "Air tower / 120 mm fan"
 temperature_limit_c = 80

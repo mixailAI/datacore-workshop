@@ -38,7 +38,7 @@ func load_game() -> bool:
 	if int(data.get("version", 0)) != SAVE_VERSION:
 		push_error("Unsupported save version")
 		return false
-	GameState.money = int(data.get("money", 2400))
+	GameState.money = int(data.get("money", 12000))
 	GameState.xp = int(data.get("xp", 0))
 	GameState.level = int(data.get("level", 1))
 	GameState.reputation = int(data.get("reputation", 0))

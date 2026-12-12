@@ -23,6 +23,25 @@ func _ready() -> void:
 	assert(result["errors"].has("CPU socket does not match motherboard"))
 	motherboard.socket = "S1"
 
+	var ai_build: ServerBuild = ServerBuild.new()
+	ai_build.parts = {
+		"chassis": "chassis_atlas",
+		"motherboard": "board_matrix_z6",
+		"cpu": "cpu_quartz32",
+		"cooler": "cooler_coldloop360",
+		"ram": "ram_vault128",
+		"storage": "ssd_strata4tb",
+		"gpu": "accelerator_atlas96",
+		"psu": "psu_grid1600",
+		"nic": "nic_link200g"
+	}
+	OrderManager.select_order("ai_inference_002")
+	var ai_result: Dictionary = OrderManager.evaluate(ai_build)
+	assert(ai_result["success"], "Next-generation AI build must meet the advanced contract: %s" % [ai_result["reason"]])
+	ai_build.parts["psu"] = "psu_grid650"
+	var undersized_power_result: Dictionary = CompatibilityEngine.validate(ai_build, ComponentDatabase)
+	assert(not undersized_power_result["valid"], "An accelerator build must reject an undersized PSU")
+
 	var original_money: int = GameState.money
 	GameState.money = 0
 	assert(not EconomyManager.purchase("cpu_helios"), "Purchase must fail with insufficient funds")

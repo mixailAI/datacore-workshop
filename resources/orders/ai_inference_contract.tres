@@ -1,0 +1,26 @@
+[gd_resource type="Resource" script_class="OrderData" load_steps=2 format=3]
+
+[ext_resource path="res://scripts/data/order_data.gd" type="Script" id="1"]
+
+[resource]
+script = ExtResource("1")
+id = "ai_inference_002"
+title = "On-Premise AI Inference Node"
+description = "Build a high-density inference server using chiplet compute, stacked accelerator memory and a 200 GbE fabric link."
+client_name = "Meridian Research"
+reward = 3600
+reputation_reward = 28
+xp_reward = 620
+deadline_days = 7
+budget = 11500
+difficulty = 3
+min_cpu_score = 230
+min_ram_gb = 128
+min_storage_gb = 4096
+min_network_mbps = 200000
+max_temperature_c = 86
+max_power_watts = 1450
+min_memory_bandwidth_gbps = 400
+min_accelerator_memory_gb = 80
+min_tensor_tflops = 700
+requires_accelerator = true

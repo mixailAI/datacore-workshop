@@ -21,9 +21,12 @@ func _ready() -> void:
 	_build_room()
 	_build_player()
 	_build_ui()
-	OrderManager.select_order(ORDER_ID)
+	if OrderManager.get_order(GameState.active_order_id) == null:
+		OrderManager.select_order(ORDER_ID)
 	if FileAccess.file_exists(SaveManager.SAVE_PATH):
 		SaveManager.load_game()
+		if OrderManager.get_order(GameState.active_order_id) == null:
+			OrderManager.select_order(ORDER_ID)
 	_sync_build_from_state()
 	_refresh_hud()
 
@@ -446,6 +449,7 @@ func _category_code(component: ComponentData) -> String:
 		ComponentData.ComponentType.MOTHERBOARD: return "BOARD"
 		ComponentData.ComponentType.RAM: return "MEM"
 		ComponentData.ComponentType.STORAGE: return "SSD"
+		ComponentData.ComponentType.GPU: return "AI"
 		ComponentData.ComponentType.PSU: return "POWER"
 		ComponentData.ComponentType.CHASSIS: return "CASE"
 		ComponentData.ComponentType.COOLER: return "THERM"
@@ -454,15 +458,21 @@ func _category_code(component: ComponentData) -> String:
 
 func _component_detail(component: ComponentData) -> String:
 	if component.component_type == ComponentData.ComponentType.CPU:
-		return "%s / score %s / %s W" % [component.socket, component.performance_score, component.tdp_watts]
+		return "%s-core / %s / score %s / %s nm / %s W" % [component.core_count, component.socket, component.performance_score, component.process_node_nm, component.tdp_watts] if component.core_count > 0 else "%s / score %s / %s W" % [component.socket, component.performance_score, component.tdp_watts]
+	if component.component_type == ComponentData.ComponentType.MOTHERBOARD:
+		return "%s / %s / PCIe %s.0 / max %s GB" % [component.socket, component.ram_type, component.pcie_generation, component.max_memory_gb]
 	if component.component_type == ComponentData.ComponentType.RAM:
-		return "%s / %s GB" % [component.ram_type, component.memory_gb]
+		return "%s / %s GB / %s GB/s%s" % [component.ram_type, component.memory_gb, component.memory_bandwidth_gbps, " / ECC" if component.ecc_memory else ""]
 	if component.component_type == ComponentData.ComponentType.STORAGE:
-		return "%s GB" % component.storage_gb
+		return "%s GB / %s" % [component.storage_gb, component.technology]
+	if component.component_type == ComponentData.ComponentType.GPU:
+		return "%s GB HBM / %s TFLOPS / PCIe %s.0 / %s W" % [component.accelerator_memory_gb, component.tensor_tflops, component.pcie_generation, component.power_watts]
 	if component.component_type == ComponentData.ComponentType.NIC:
 		return "%s Mbps" % component.network_mbps
 	if component.component_type == ComponentData.ComponentType.PSU:
 		return "%s W" % component.power_watts
+	if component.component_type == ComponentData.ComponentType.COOLER:
+		return "%s W cooling / %s" % [component.cooling_capacity_watts, component.technology]
 	return component.socket if component.socket != "" else component.form_factor
 
 func _purchase(component_id: String) -> void:
@@ -488,7 +498,7 @@ func _show_build() -> void:
 	list.add_theme_constant_override("separation", 6)
 	list.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	scroll.add_child(list)
-	var slots: Array[String] = ["chassis", "motherboard", "cpu", "cooler", "ram", "storage", "psu", "nic"]
+	var slots: Array[String] = ["chassis", "motherboard", "cpu", "cooler", "ram", "storage", "gpu", "psu", "nic"]
 	for slot_name: String in slots:
 		var card: PanelContainer = PanelContainer.new()
 		card.add_theme_stylebox_override("panel", _style_box(Color(0.035, 0.058, 0.088), Color(0.09, 0.18, 0.25), 1, 7))
@@ -537,6 +547,7 @@ func _slot_for(component: ComponentData) -> String:
 		ComponentData.ComponentType.COOLER: return "cooler"
 		ComponentData.ComponentType.RAM: return "ram"
 		ComponentData.ComponentType.STORAGE: return "storage"
+		ComponentData.ComponentType.GPU: return "gpu"
 		ComponentData.ComponentType.PSU: return "psu"
 		ComponentData.ComponentType.NIC: return "nic"
 		_: return ""
@@ -621,34 +632,80 @@ func _show_diagnostics() -> void:
 	_add_button("Закрыть", _close_panel)
 
 func _show_order() -> void:
-	_add_title("ТЕРМИНАЛ ЗАКАЗОВ")
-	var order: OrderData = OrderManager.get_order(ORDER_ID)
+	if OrderManager.get_order(GameState.active_order_id) == null:
+		OrderManager.select_order(ORDER_ID)
+	_add_title("Контракты и техническое задание")
+	var selector_row: HBoxContainer = HBoxContainer.new()
+	panel_content.add_child(selector_row)
+	var selector_label: Label = Label.new()
+	selector_label.text = "ДОСТУПНЫЕ КОНТРАКТЫ"
+	selector_label.custom_minimum_size.x = 220.0
+	selector_label.add_theme_color_override("font_color", Color(0.48, 0.69, 0.8))
+	selector_row.add_child(selector_label)
+	var contracts: OptionButton = OptionButton.new()
+	contracts.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	selector_row.add_child(contracts)
+	var selected_index: int = 0
+	var contract_index: int = 0
+	for available_order: OrderData in OrderManager.orders.values():
+		contracts.add_item("%s  /  %s" % [available_order.title, available_order.client_name])
+		contracts.set_item_metadata(contract_index, available_order.id)
+		if available_order.id == GameState.active_order_id:
+			selected_index = contract_index
+		contract_index += 1
+	contracts.select(selected_index)
+	contracts.item_selected.connect(_select_contract.bind(contracts))
+
+	var order: OrderData = OrderManager.get_order(GameState.active_order_id)
 	if order == null:
-		_set_status("Ошибка: ресурс стартового заказа не загружен.")
+		_set_status("Нет доступных контрактов.")
 		return
+	var requirements: String = "CPU score %s+   /   RAM %s GB+   /   Disk %s GB+   /   Network %s Mbps+" % [
+		order.min_cpu_score, order.min_ram_gb, order.min_storage_gb, order.min_network_mbps
+	]
+	if order.min_memory_bandwidth_gbps > 0:
+		requirements += "\nMemory bandwidth %s GB/s+" % order.min_memory_bandwidth_gbps
+	if order.requires_accelerator:
+		requirements += "\nAccelerator HBM %s GB+   /   AI compute %s TFLOPS+" % [
+			order.min_accelerator_memory_gb, order.min_tensor_tflops
+		]
 	var details: Label = Label.new()
-	details.text = "%s\nКлиент: %s\n\n%s\n\nТребования: CPU %s+, RAM %s GB, диск %s GB, сеть %s Mbps.\nЛимит питания: %s W\nБюджет: %s cr  |  Награда: %s cr\nОпыт: %s  |  Репутация: +%s  |  Дедлайн: %s дня" % [
-		order.title, order.client_name, order.description, order.min_cpu_score, order.min_ram_gb,
-		order.min_storage_gb, order.min_network_mbps, order.max_power_watts, order.budget,
-		order.reward, order.xp_reward, order.reputation_reward, order.deadline_days
+	details.text = "%s\nКлиент: %s\n\n%s\n\n%s\nPower cap %s W   /   Budget %s CR\nReward %s CR   /   XP %s   /   Reputation +%s   /   Due in %s days" % [
+		order.title, order.client_name, order.description, requirements, order.max_power_watts,
+		order.budget, order.reward, order.xp_reward, order.reputation_reward, order.deadline_days
 	]
 	details.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	details.add_theme_font_size_override("font_size", 15)
 	details.add_theme_color_override("font_color", Color(0.75, 0.87, 0.93))
 	var card: PanelContainer = PanelContainer.new()
-	card.custom_minimum_size.y = 230.0
+	card.custom_minimum_size.y = 270.0
 	card.add_theme_stylebox_override("panel", _style_box(Color(0.04, 0.07, 0.1), Color(0.12, 0.26, 0.35), 1, 10))
 	panel_content.add_child(card)
 	card.add_child(details)
-	_add_button("Принять заказ", func() -> void:
-		OrderManager.select_order(ORDER_ID)
-		_set_status("Заказ принят: " + order.title)
-		_refresh_hud()
+	_add_button("ПРИНЯТЬ КОНТРАКТ  /  %s" % order.title, func() -> void:
+		OrderManager.select_order(order.id)
+		_set_status("Контракт принят: " + order.title)
 	)
 	_add_button("Проверить и сдать сервер", _submit_order)
-	_add_button("Сохранить игру", _save_game)
-	_add_button("Загрузить игру", _load_game)
+	var save_row: HBoxContainer = HBoxContainer.new()
+	panel_content.add_child(save_row)
+	var save_button: Button = Button.new()
+	save_button.text = "Сохранить"
+	save_button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	save_button.pressed.connect(_save_game)
+	save_row.add_child(save_button)
+	var load_button: Button = Button.new()
+	load_button.text = "Загрузить"
+	load_button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	load_button.pressed.connect(_load_game)
+	save_row.add_child(load_button)
 	_add_button("Закрыть", _close_panel)
+
+func _select_contract(index: int, contracts: OptionButton) -> void:
+	var order_id: String = str(contracts.get_item_metadata(index))
+	if order_id != "":
+		OrderManager.select_order(order_id)
+		_open_panel("orders")
 
 func _submit_order() -> void:
 	var result: Dictionary = OrderManager.evaluate(GameState.server_build)

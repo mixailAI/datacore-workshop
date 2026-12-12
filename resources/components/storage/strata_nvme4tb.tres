@@ -1,0 +1,18 @@
+[gd_resource type="Resource" script_class="ComponentData" load_steps=2 format=3]
+
+[ext_resource path="res://scripts/data/component_data.gd" type="Script" id="1"]
+
+[resource]
+script = ExtResource("1")
+id = "ssd_strata4tb"
+display_name = "Strata Gen5 NVMe 4 TB"
+component_type = 3
+brand_stub = "Axiom"
+price = 680
+form_factor = "M.2"
+power_watts = 11
+storage_gb = 4096
+pcie_generation = 5
+technology = "PCIe 5.0 / 14 GB/s sequential"
+slot_count = 2
+weight_kg = 0.08

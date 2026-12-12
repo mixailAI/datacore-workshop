@@ -12,4 +12,6 @@ price = 180
 ram_type = "DDR5"
 power_watts = 8
 memory_gb = 32
+memory_bandwidth_gbps = 72
+technology = "DDR5-5600"
 slot_count = 4

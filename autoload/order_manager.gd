@@ -41,6 +41,7 @@ func evaluate(build: ServerBuild) -> Dictionary:
 	var ram: ComponentData = ComponentDatabase.get_component(build.get_part_id("ram"))
 	var storage: ComponentData = ComponentDatabase.get_component(build.get_part_id("storage"))
 	var nic: ComponentData = ComponentDatabase.get_component(build.get_part_id("nic"))
+	var accelerator: ComponentData = ComponentDatabase.get_component(build.get_part_id("gpu"))
 
 	var problems: Array[String] = []
 	if cpu == null or cpu.performance_score < order.min_cpu_score:
@@ -51,6 +52,14 @@ func evaluate(build: ServerBuild) -> Dictionary:
 		problems.append("Insufficient storage")
 	if nic == null or nic.network_mbps < order.min_network_mbps:
 		problems.append("Network speed is insufficient")
+	if ram == null or ram.memory_bandwidth_gbps < order.min_memory_bandwidth_gbps:
+		problems.append("Memory bandwidth is insufficient")
+	if order.requires_accelerator and accelerator == null:
+		problems.append("A compute accelerator is required")
+	if order.min_accelerator_memory_gb > 0 and (accelerator == null or accelerator.accelerator_memory_gb < order.min_accelerator_memory_gb):
+		problems.append("Accelerator memory capacity is insufficient")
+	if order.min_tensor_tflops > 0 and (accelerator == null or accelerator.tensor_tflops < order.min_tensor_tflops):
+		problems.append("Accelerator compute performance is insufficient")
 	if int(build_result["estimated_power"]) > order.max_power_watts:
 		problems.append("Power budget exceeded")
 	if not problems.is_empty():

@@ -1,0 +1,17 @@
+[gd_resource type="Resource" script_class="ComponentData" load_steps=2 format=3]
+
+[ext_resource path="res://scripts/data/component_data.gd" type="Script" id="1"]
+
+[resource]
+script = ExtResource("1")
+id = "cooler_coldloop360"
+display_name = "ColdLoop 360 Liquid Cooler"
+component_type = 8
+brand_stub = "Polar Circuit"
+price = 520
+socket = "S2"
+power_watts = 24
+cooling_capacity_watts = 360
+technology = "Closed-loop liquid / 360 mm radiator"
+temperature_limit_c = 82
+weight_kg = 1.6

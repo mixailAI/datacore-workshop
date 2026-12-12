@@ -14,4 +14,7 @@ form_factor = "ATX"
 ram_type = "DDR5"
 power_watts = 55
 slot_count = 4
+pcie_generation = 4
+max_memory_gb = 128
+technology = "PCIe 4.0 / dual-channel DDR5"
 weight_kg = 1.2

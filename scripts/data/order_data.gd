@@ -17,3 +17,7 @@ extends Resource
 @export var min_network_mbps: int = 0
 @export var max_temperature_c: int = 85
 @export var max_power_watts: int = 500
+@export var min_memory_bandwidth_gbps: int = 0
+@export var min_accelerator_memory_gb: int = 0
+@export var min_tensor_tflops: int = 0
+@export var requires_accelerator: bool = false

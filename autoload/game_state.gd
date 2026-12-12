@@ -1,6 +1,6 @@
 extends Node
 
-var money: int = 2400
+var money: int = 12000
 var xp: int = 0
 var level: int = 1
 var reputation: int = 0

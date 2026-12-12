@@ -1,0 +1,14 @@
+[gd_resource type="Resource" script_class="ComponentData" load_steps=2 format=3]
+
+[ext_resource path="res://scripts/data/component_data.gd" type="Script" id="1"]
+
+[resource]
+script = ExtResource("1")
+id = "psu_grid1600"
+display_name = "Grid 1600 Titanium PSU"
+component_type = 6
+brand_stub = "Volt Core"
+price = 980
+power_watts = 1600
+technology = "Titanium efficiency / redundant monitoring"
+weight_kg = 3.2

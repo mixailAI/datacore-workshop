@@ -1,0 +1,19 @@
+[gd_resource type="Resource" script_class="ComponentData" load_steps=2 format=3]
+
+[ext_resource path="res://scripts/data/component_data.gd" type="Script" id="1"]
+
+[resource]
+script = ExtResource("1")
+id = "ram_vault128"
+display_name = "Vault ECC DDR5 128 GB"
+component_type = 2
+brand_stub = "Northbyte"
+price = 880
+ram_type = "DDR5 ECC"
+power_watts = 18
+memory_gb = 128
+memory_bandwidth_gbps = 460
+ecc_memory = true
+technology = "DDR5-7200 ECC / 8-channel kit"
+slot_count = 8
+weight_kg = 0.4

@@ -21,19 +21,30 @@ static func validate(build: ServerBuild, database: Node) -> Dictionary:
 	var psu: ComponentData = database.get_component(psu_id)
 	var chassis: ComponentData = database.get_component(chassis_id)
 	var ram: ComponentData = database.get_component(ram_id)
+	var accelerator: ComponentData = database.get_component(build.get_part_id("gpu"))
 
 	if motherboard != null and cpu != null:
 		if motherboard.socket != cpu.socket:
 			errors.append("CPU socket does not match motherboard")
+		if cpu.pcie_generation > 0 and motherboard.pcie_generation < cpu.pcie_generation:
+			errors.append("Motherboard PCIe generation is below CPU capability")
 	if motherboard != null and cooler != null:
 		if cooler.socket != "" and cooler.socket != motherboard.socket:
 			errors.append("Cooler socket does not match motherboard")
+		if cpu != null and cooler.cooling_capacity_watts > 0 and cooler.cooling_capacity_watts < cpu.tdp_watts:
+			errors.append("Cooler capacity is below CPU thermal design power")
 	if motherboard != null and ram != null:
 		if motherboard.ram_type != ram.ram_type:
 			errors.append("RAM type does not match motherboard")
+		if ram.memory_gb > motherboard.max_memory_gb:
+			errors.append("Installed memory exceeds motherboard capacity")
+		if ram.ecc_memory and not motherboard.ecc_supported:
+			errors.append("ECC memory requires an ECC-capable motherboard")
 	if motherboard != null and chassis != null:
 		if not chassis.compatibility_tags.has(motherboard.form_factor):
 			errors.append("Motherboard form factor does not fit chassis")
+	if motherboard != null and accelerator != null and motherboard.pcie_generation < accelerator.pcie_generation:
+		errors.append("Motherboard PCIe generation is below accelerator requirement")
 
 	var estimated_power: int = estimate_power(build, database)
 	if psu != null and psu.power_watts < estimated_power:
@@ -50,7 +61,8 @@ static func estimate_power(build: ServerBuild, database: Node) -> int:
 	for slot_name: String in ["cpu", "motherboard", "ram", "storage", "gpu", "nic", "cooler"]:
 		var component: ComponentData = database.get_component(build.get_part_id(slot_name))
 		if component != null:
-			total += component.power_watts
 			if slot_name == "cpu":
-				total += component.tdp_watts
+				total += maxi(component.tdp_watts, component.power_watts)
+			else:
+				total += component.power_watts
 	return total

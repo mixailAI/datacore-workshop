@@ -1,0 +1,20 @@
+[gd_resource type="Resource" script_class="ComponentData" load_steps=2 format=3]
+
+[ext_resource path="res://scripts/data/component_data.gd" type="Script" id="1"]
+
+[resource]
+script = ExtResource("1")
+id = "accelerator_atlas96"
+display_name = "Atlas Matrix Accelerator 96"
+component_type = 4
+brand_stub = "Ember Compute"
+price = 3600
+power_watts = 520
+performance_score = 720
+accelerator_memory_gb = 96
+memory_bandwidth_gbps = 8000
+tensor_tflops = 780
+pcie_generation = 6
+technology = "Multi-die compute / 96 GB HBM3e / 780 BF16 TFLOPS"
+temperature_limit_c = 88
+weight_kg = 2.4
