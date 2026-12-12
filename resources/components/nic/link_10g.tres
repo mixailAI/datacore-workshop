@@ -1,0 +1,13 @@
+[gd_resource type="Resource" script_class="ComponentData" load_steps=2 format=3]
+
+[ext_resource path="res://scripts/data/component_data.gd" type="Script" id="1"]
+
+[resource]
+script = ExtResource("1")
+id = "nic_link10g"
+display_name = "Link 10G NIC"
+component_type = 5
+brand_stub = "PacketLab"
+price = 155
+power_watts = 15
+network_mbps = 10000

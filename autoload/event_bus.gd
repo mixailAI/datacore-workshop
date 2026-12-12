@@ -1,0 +1,12 @@
+extends Node
+
+signal inventory_changed
+signal station_interacted(station_id: String)
+signal component_purchased(component_id: String)
+signal order_selected(order_id: String)
+signal order_completed(reward: int)
+signal build_changed
+signal diagnostics_started
+signal diagnostics_finished(result: Dictionary)
+signal save_requested
+signal load_requested

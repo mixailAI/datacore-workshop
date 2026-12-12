@@ -1,0 +1,50 @@
+extends Node
+
+const SAVE_PATH: String = "user://datacore_save.json"
+const SAVE_VERSION: int = 1
+
+func save_game() -> bool:
+	var data: Dictionary = {
+		"version": SAVE_VERSION,
+		"money": GameState.money,
+		"xp": GameState.xp,
+		"level": GameState.level,
+		"reputation": GameState.reputation,
+		"inventory": GameState.inventory,
+		"active_order_id": GameState.active_order_id,
+		"server_build": GameState.server_build.parts
+	}
+	var file: FileAccess = FileAccess.open(SAVE_PATH, FileAccess.WRITE)
+	if file == null:
+		push_error("Cannot open save file")
+		return false
+	file.store_string(JSON.stringify(data, "\t"))
+	file.close()
+	return true
+
+func load_game() -> bool:
+	if not FileAccess.file_exists(SAVE_PATH):
+		return false
+	var file: FileAccess = FileAccess.open(SAVE_PATH, FileAccess.READ)
+	if file == null:
+		push_error("Cannot open save file")
+		return false
+	var parsed: Variant = JSON.parse_string(file.get_as_text())
+	file.close()
+	if not parsed is Dictionary:
+		push_error("Invalid save format")
+		return false
+	var data: Dictionary = parsed
+	if int(data.get("version", 0)) != SAVE_VERSION:
+		push_error("Unsupported save version")
+		return false
+	GameState.money = int(data.get("money", 2400))
+	GameState.xp = int(data.get("xp", 0))
+	GameState.level = int(data.get("level", 1))
+	GameState.reputation = int(data.get("reputation", 0))
+	GameState.inventory = data.get("inventory", {}).duplicate(true)
+	GameState.active_order_id = str(data.get("active_order_id", ""))
+	GameState.server_build.parts = data.get("server_build", {}).duplicate(true)
+	EventBus.inventory_changed.emit()
+	EventBus.build_changed.emit()
+	return true

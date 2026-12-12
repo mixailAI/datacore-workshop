@@ -1,0 +1,15 @@
+[gd_resource type="Resource" script_class="ComponentData" load_steps=2 format=3]
+
+[ext_resource path="res://scripts/data/component_data.gd" type="Script" id="1"]
+
+[resource]
+script = ExtResource("1")
+id = "ssd_quantum"
+display_name = "Quantum SSD 1 TB"
+component_type = 3
+brand_stub = "Axiom"
+price = 145
+form_factor = "M.2"
+power_watts = 7
+storage_gb = 1024
+slot_count = 2

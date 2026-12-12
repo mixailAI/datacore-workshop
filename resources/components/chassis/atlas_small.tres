@@ -1,0 +1,15 @@
+[gd_resource type="Resource" script_class="ComponentData" load_steps=2 format=3]
+
+[ext_resource path="res://scripts/data/component_data.gd" type="Script" id="1"]
+
+[resource]
+script = ExtResource("1")
+id = "chassis_atlas"
+display_name = "Atlas 1U Chassis"
+component_type = 7
+brand_stub = "Ironworks"
+price = 420
+form_factor = "1U"
+slot_count = 1
+weight_kg = 8.0
+compatibility_tags = ["ATX"]

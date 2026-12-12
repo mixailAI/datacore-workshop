@@ -1,0 +1,22 @@
+[gd_resource type="Resource" script_class="OrderData" load_steps=2 format=3]
+
+[ext_resource path="res://scripts/data/order_data.gd" type="Script" id="1"]
+
+[resource]
+script = ExtResource("1")
+id = "edge_media_001"
+title = "Edge Render Node"
+description = "Build a compact server for a media company's edge rendering queue."
+client_name = "Northlight Media"
+reward = 950
+reputation_reward = 12
+xp_reward = 180
+deadline_days = 3
+budget = 1800
+difficulty = 1
+min_cpu_score = 75
+min_ram_gb = 32
+min_storage_gb = 512
+min_network_mbps = 10000
+max_temperature_c = 82
+max_power_watts = 500
