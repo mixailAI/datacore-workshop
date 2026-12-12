@@ -68,6 +68,14 @@ func _ready() -> void:
 	GameState.rack_used_u = 0
 	assert(GameState.rack_capacity_u >= 24, "Rack capacity must support at least 24 U")
 
+	var gpu: ComponentData = ComponentDatabase.get_component("accelerator_atlas96")
+	if gpu != null:
+		var icon: Texture2D = ComponentAssetFactory.make_icon(gpu)
+		assert(icon != null, "GPU catalog icon must be generated")
+		var model: Node3D = ComponentAssetFactory.make_model(gpu)
+		assert(model != null and model.get_child_count() >= 2, "GPU physical model must contain detailed meshes")
+		model.queue_free()
+
 	var original_money: int = GameState.money
 	GameState.money = 0
 	assert(not EconomyManager.purchase("cpu_helios"), "Purchase must fail with insufficient funds")

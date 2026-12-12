@@ -2,6 +2,7 @@ extends Node3D
 
 const PLAYER_SCRIPT: Script = preload("res://scripts/player_controller.gd")
 const MATERIALS: Script = preload("res://scripts/visuals/procedural_materials.gd")
+const ASSET_FACTORY: Script = preload("res://scripts/visuals/component_asset_factory.gd")
 const ORDER_ID: String = "edge_media_001"
 
 var player: CharacterBody3D
@@ -848,14 +849,12 @@ func _show_shop() -> void:
 		var row: HBoxContainer = HBoxContainer.new()
 		row.add_theme_constant_override("separation", 12)
 		card.add_child(row)
-		var category: Label = Label.new()
-		category.text = _category_code(component)
-		category.custom_minimum_size = Vector2(48.0, 40.0)
-		category.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-		category.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
-		category.add_theme_color_override("font_color", Color(0.2, 0.82, 0.94))
-		category.add_theme_font_size_override("font_size", 12)
-		row.add_child(category)
+		var icon: TextureRect = TextureRect.new()
+		icon.texture = ASSET_FACTORY.make_icon(component)
+		icon.custom_minimum_size = Vector2(72.0, 72.0)
+		icon.expand_mode = TextureRect.EXPAND_FIT_WIDTH_PROPORTIONAL
+		icon.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+		row.add_child(icon)
 		var details: VBoxContainer = VBoxContainer.new()
 		details.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		details.add_theme_constant_override("separation", 2)
@@ -971,87 +970,16 @@ func _spawn_physical_component(component: ComponentData) -> RigidBody3D:
 	item.set_meta("component_name", component.display_name)
 	item.set_meta("component_type", int(component.component_type))
 	item.set_meta("held", false)
-	var mesh_instance: MeshInstance3D = MeshInstance3D.new()
-	var mesh: BoxMesh = BoxMesh.new()
-	match component.component_type:
-		ComponentData.ComponentType.CPU:
-			mesh.size = Vector3(0.38, 0.08, 0.38)
-		ComponentData.ComponentType.GPU:
-			mesh.size = Vector3(0.66, 0.18, 0.22)
-		ComponentData.ComponentType.RAM:
-			mesh.size = Vector3(0.48, 0.06, 0.12)
-		ComponentData.ComponentType.MOTHERBOARD:
-			mesh.size = Vector3(0.58, 0.08, 0.48)
-		ComponentData.ComponentType.PSU:
-			mesh.size = Vector3(0.32, 0.22, 0.30)
-		ComponentData.ComponentType.COOLER:
-			mesh.size = Vector3(0.42, 0.22, 0.42)
-		ComponentData.ComponentType.CHASSIS:
-			mesh.size = Vector3(0.80, 0.28, 0.62)
-		ComponentData.ComponentType.NIC:
-			mesh.size = Vector3(0.42, 0.08, 0.18)
-		_:
-			mesh.size = Vector3(0.30, 0.14, 0.30)
-	mesh_instance.mesh = mesh
-	var item_color: Color = Color(0.20, 0.82, 0.95)
-	if component.component_type == ComponentData.ComponentType.GPU:
-		item_color = Color(0.65, 0.35, 1.0)
-	elif component.component_type == ComponentData.ComponentType.PSU:
-		item_color = Color(1.0, 0.62, 0.22)
-	elif component.component_type == ComponentData.ComponentType.CPU:
-		item_color = Color(0.45, 0.92, 0.58)
-	mesh_instance.material_override = MATERIALS.make_surface(item_color, "steel", 0.72, 0.30)
-	item.add_child(mesh_instance)
-	# Component-scale heat sinks, connectors and status elements.
-	if component.component_type == ComponentData.ComponentType.CPU:
-		for fin: int in range(5):
-			var fin_mesh: MeshInstance3D = MeshInstance3D.new()
-			var fin_box: BoxMesh = BoxMesh.new()
-			fin_box.size = Vector3(0.30, 0.035, 0.025)
-			fin_mesh.mesh = fin_box
-			fin_mesh.position = Vector3(0.0, mesh.size.y * 0.65, -0.12 + float(fin) * 0.06)
-			fin_mesh.material_override = MATERIALS.make_surface(Color(0.34, 0.44, 0.52), "steel", 0.84, 0.22)
-			item.add_child(fin_mesh)
-	elif component.component_type == ComponentData.ComponentType.GPU:
-		for fan: int in range(2):
-			var fan_mesh: MeshInstance3D = MeshInstance3D.new()
-			var fan_cylinder: CylinderMesh = CylinderMesh.new()
-			fan_cylinder.top_radius = 0.075
-			fan_cylinder.bottom_radius = 0.075
-			fan_cylinder.height = 0.018
-			fan_mesh.mesh = fan_cylinder
-			fan_mesh.rotation.x = deg_to_rad(90.0)
-			fan_mesh.position = Vector3(-0.20 + float(fan) * 0.40, 0.0, mesh.size.z * 0.55)
-			fan_mesh.material_override = MATERIALS.make_surface(Color(0.08, 0.10, 0.14), "rubber", 0.25, 0.40)
-			item.add_child(fan_mesh)
-	elif component.component_type == ComponentData.ComponentType.MOTHERBOARD:
-		for chip: int in range(4):
-			var chip_mesh: MeshInstance3D = MeshInstance3D.new()
-			var chip_box: BoxMesh = BoxMesh.new()
-			chip_box.size = Vector3(0.075, 0.020, 0.075)
-			chip_mesh.mesh = chip_box
-			chip_mesh.position = Vector3(-0.18 + float(chip % 2) * 0.36, mesh.size.y * 0.65, -0.12 + float(chip / 2) * 0.24)
-			chip_mesh.material_override = MATERIALS.make_surface(Color(0.06, 0.12, 0.16), "steel", 0.52, 0.34)
-			item.add_child(chip_mesh)
-	elif component.component_type == ComponentData.ComponentType.PSU:
-		var psu_fan: MeshInstance3D = MeshInstance3D.new()
-		var psu_fan_mesh: CylinderMesh = CylinderMesh.new()
-		psu_fan_mesh.top_radius = 0.105
-		psu_fan_mesh.bottom_radius = 0.105
-		psu_fan_mesh.height = 0.018
-		psu_fan.mesh = psu_fan_mesh
-		psu_fan.position = Vector3(0.0, 0.0, mesh.size.z * 0.55)
-		psu_fan.rotation.x = deg_to_rad(90.0)
-		psu_fan.material_override = MATERIALS.make_surface(Color(0.08, 0.10, 0.13), "rubber", 0.30, 0.38)
-		item.add_child(psu_fan)
+	item.add_child(ASSET_FACTORY.make_model(component))
+	var visual_size: Vector3 = ASSET_FACTORY.visual_bounds(component)
 	var collision: CollisionShape3D = CollisionShape3D.new()
 	var shape: BoxShape3D = BoxShape3D.new()
-	shape.size = mesh.size
+	shape.size = visual_size
 	collision.shape = shape
 	item.add_child(collision)
 	var label: Label3D = Label3D.new()
 	label.text = component.display_name
-	label.position = Vector3(0.0, mesh.size.y * 0.75, 0.0)
+	label.position = Vector3(0.0, visual_size.y * 0.75, 0.0)
 	label.font_size = 26
 	label.billboard = BaseMaterial3D.BILLBOARD_ENABLED
 	label.modulate = Color(0.75, 0.94, 1.0)
