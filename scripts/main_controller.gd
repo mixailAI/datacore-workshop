@@ -42,7 +42,14 @@ func _process(_delta: float) -> void:
 	if player == null:
 		return
 	var ray: RayCast3D = player.get_node("Head/Camera3D/RayCast3D")
-	prompt.text = "[E] " + str(ray.get_collider().get_meta("station_name")) if ray.is_colliding() and ray.get_collider().has_meta("station_name") else "WASD — движение  |  мышь — обзор  |  E — взаимодействие"
+	if ray.is_colliding() and ray.get_collider().has_meta("station_name"):
+		prompt.text = "[E] " + str(ray.get_collider().get_meta("station_name"))
+	elif ray.is_colliding() and ray.get_collider() is RigidBody3D:
+		prompt.text = "[E/F] взять: " + str(ray.get_collider().get_meta("component_name"))
+	elif player.held_item != null:
+		prompt.text = "[E/F] положить: " + str(player.held_item.get_meta("component_name"))
+	else:
+		prompt.text = "WASD — ходить  |  Shift — бег  |  мышь — обзор  |  E/F — взять"
 
 func _unhandled_input(event: InputEvent) -> void:
 	if event.is_action_pressed("toggle_inventory"):
@@ -434,6 +441,10 @@ func _build_mobile_controls() -> void:
 	mobile_sprint.custom_minimum_size = Vector2(74.0, 54.0)
 	mobile_sprint.position = Vector2(1180.0, 620.0)
 	ui_root.add_child(mobile_sprint)
+	var mobile_interact: Button = _mobile_button("Взять")
+	mobile_interact.custom_minimum_size = Vector2(92.0, 54.0)
+	mobile_interact.position = Vector2(1076.0, 620.0)
+	ui_root.add_child(mobile_interact)
 	mobile_up.button_down.connect(func() -> void: player.mobile_move.y = -1.0)
 	mobile_up.button_up.connect(func() -> void: player.mobile_move.y = 0.0)
 	mobile_down.button_down.connect(func() -> void: player.mobile_move.y = 1.0)
@@ -444,6 +455,7 @@ func _build_mobile_controls() -> void:
 	mobile_right.button_up.connect(func() -> void: player.mobile_move.x = 0.0)
 	mobile_sprint.button_down.connect(func() -> void: player.sprint_requested = true)
 	mobile_sprint.button_up.connect(func() -> void: player.sprint_requested = false)
+	mobile_interact.pressed.connect(player.try_interact)
 	if not DisplayServer.is_touchscreen_available():
 		joystick.visible = false
 		grid.visible = false
@@ -618,9 +630,68 @@ func _purchase(component_id: String) -> void:
 	if not EconomyManager.purchase(component_id):
 		_set_status("Покупка не выполнена: недостаточно средств или неизвестная деталь.")
 		return
+	if component.component_type != ComponentData.ComponentType.CABLE:
+		_spawn_physical_component(component)
 	_set_status("Куплено: " + component.display_name)
 	_refresh_hud()
 	_open_panel("shop")
+
+func _spawn_physical_component(component: ComponentData) -> RigidBody3D:
+	var item: RigidBody3D = RigidBody3D.new()
+	item.name = "Physical_" + component.id
+	item.position = Vector3(0.0, 1.25, -2.1)
+	item.position.x += randf_range(-0.7, 0.7)
+	item.position.z += randf_range(-0.45, 0.45)
+	item.mass = maxf(component.weight_kg, 0.1)
+	item.set_meta("component_id", component.id)
+	item.set_meta("component_name", component.display_name)
+	item.set_meta("component_type", int(component.component_type))
+	item.set_meta("held", false)
+	var mesh_instance: MeshInstance3D = MeshInstance3D.new()
+	var mesh: BoxMesh = BoxMesh.new()
+	match component.component_type:
+		ComponentData.ComponentType.CPU:
+			mesh.size = Vector3(0.38, 0.08, 0.38)
+		ComponentData.ComponentType.GPU:
+			mesh.size = Vector3(0.66, 0.18, 0.22)
+		ComponentData.ComponentType.RAM:
+			mesh.size = Vector3(0.48, 0.06, 0.12)
+		ComponentData.ComponentType.MOTHERBOARD:
+			mesh.size = Vector3(0.58, 0.08, 0.48)
+		ComponentData.ComponentType.PSU:
+			mesh.size = Vector3(0.32, 0.22, 0.30)
+		ComponentData.ComponentType.COOLER:
+			mesh.size = Vector3(0.42, 0.22, 0.42)
+		ComponentData.ComponentType.CHASSIS:
+			mesh.size = Vector3(0.80, 0.28, 0.62)
+		ComponentData.ComponentType.NIC:
+			mesh.size = Vector3(0.42, 0.08, 0.18)
+		_:
+			mesh.size = Vector3(0.30, 0.14, 0.30)
+	mesh_instance.mesh = mesh
+	var item_color: Color = Color(0.20, 0.82, 0.95)
+	if component.component_type == ComponentData.ComponentType.GPU:
+		item_color = Color(0.65, 0.35, 1.0)
+	elif component.component_type == ComponentData.ComponentType.PSU:
+		item_color = Color(1.0, 0.62, 0.22)
+	elif component.component_type == ComponentData.ComponentType.CPU:
+		item_color = Color(0.45, 0.92, 0.58)
+	mesh_instance.material_override = MATERIALS.make_surface(item_color, "steel", 0.72, 0.30)
+	item.add_child(mesh_instance)
+	var collision: CollisionShape3D = CollisionShape3D.new()
+	var shape: BoxShape3D = BoxShape3D.new()
+	shape.size = mesh.size
+	collision.shape = shape
+	item.add_child(collision)
+	var label: Label3D = Label3D.new()
+	label.text = component.display_name
+	label.position = Vector3(0.0, mesh.size.y * 0.75, 0.0)
+	label.font_size = 26
+	label.billboard = BaseMaterial3D.BILLBOARD_ENABLED
+	label.modulate = Color(0.75, 0.94, 1.0)
+	item.add_child(label)
+	add_child(item)
+	return item
 
 func _show_build() -> void:
 	_add_title("Конфигурация сервера")

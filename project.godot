@@ -31,3 +31,4 @@ interact={"deadzone":0.5,"events":[{"physical_keycode":69,"type":"InputEventKey"
 cancel={"deadzone":0.5,"events":[{"physical_keycode":4194305,"type":"InputEventKey","unicode":0}]}
 toggle_inventory={"deadzone":0.5,"events":[{"physical_keycode":73,"type":"InputEventKey","unicode":105}]}
 toggle_terminal={"deadzone":0.5,"events":[{"physical_keycode":84,"type":"InputEventKey","unicode":116}]}
+grab={"deadzone":0.5,"events":[{"physical_keycode":70,"type":"InputEventKey","unicode":102}]}

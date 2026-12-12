@@ -10,6 +10,9 @@ var controls_enabled: bool = true
 var mobile_move: Vector2 = Vector2.ZERO
 var sprint_requested: bool = false
 var sprint_speed: float = 8.2
+var held_item: RigidBody3D
+var grab_distance: float = 2.6
+var hold_distance: float = 2.0
 
 func _ready() -> void:
 	Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
@@ -29,8 +32,50 @@ func _unhandled_input(event: InputEvent) -> void:
 		var target: Object = ray.get_collider()
 		if target is Node and target.has_meta("station_id"):
 			EventBus.station_interacted.emit(str(target.get_meta("station_id")))
+		elif target is RigidBody3D:
+			try_grab(target)
+	elif event.is_action_pressed("grab"):
+		if held_item != null:
+			release_item()
+		elif ray.is_colliding() and ray.get_collider() is RigidBody3D:
+			try_grab(ray.get_collider())
+
+func try_grab(item: RigidBody3D) -> void:
+	if item == held_item:
+		release_item()
+		return
+	if held_item != null:
+		release_item()
+	held_item = item
+	item.freeze = true
+	item.set_meta("held", true)
+	EventBus.component_picked_up.emit(str(item.get_meta("component_id")))
+
+func release_item() -> void:
+	if held_item == null:
+		return
+	held_item.freeze = false
+	held_item.set_meta("held", false)
+	var forward: Vector3 = -camera.global_transform.basis.z
+	held_item.linear_velocity = forward * 2.2
+	EventBus.component_dropped.emit(str(held_item.get_meta("component_id")))
+	held_item = null
+
+func try_interact() -> void:
+	if held_item != null:
+		release_item()
+	elif ray.is_colliding():
+		var target: Object = ray.get_collider()
+		if target is Node and target.has_meta("station_id"):
+			EventBus.station_interacted.emit(str(target.get_meta("station_id")))
+		elif target is RigidBody3D:
+			try_grab(target)
 
 func _physics_process(_delta: float) -> void:
+	if held_item != null:
+		var hold_point: Vector3 = camera.global_position - camera.global_transform.basis.z * hold_distance
+		held_item.global_position = held_item.global_position.lerp(hold_point, clampf(_delta * 16.0, 0.0, 1.0))
+		held_item.global_rotation = camera.global_rotation
 	if not controls_enabled:
 		velocity = Vector3.ZERO
 		return
