@@ -1,0 +1,4 @@
+Component ID: psu_grid650
+Source resource: grid_650.tres
+Mesh format: static OBJ
+Texture: individual baked PNG atlas

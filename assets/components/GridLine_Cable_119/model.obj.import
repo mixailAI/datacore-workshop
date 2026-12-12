@@ -1,0 +1,25 @@
+[remap]
+
+importer="wavefront_obj"
+importer_version=1
+type="Mesh"
+uid="uid://drd4s8lfvl0gq"
+path="res://.godot/imported/model.obj-7f538ff74d161013ab79c3d15d7deace.mesh"
+
+[deps]
+
+files=["res://.godot/imported/model.obj-7f538ff74d161013ab79c3d15d7deace.mesh"]
+
+source_file="res://assets/components/GridLine_Cable_119/model.obj"
+dest_files=["res://.godot/imported/model.obj-7f538ff74d161013ab79c3d15d7deace.mesh", "res://.godot/imported/model.obj-7f538ff74d161013ab79c3d15d7deace.mesh"]
+
+[params]
+
+generate_tangents=true
+generate_lods=true
+generate_shadow_mesh=true
+generate_lightmap_uv2=false
+generate_lightmap_uv2_texel_size=0.2
+scale_mesh=Vector3(1, 1, 1)
+offset_mesh=Vector3(0, 0, 0)
+force_disable_mesh_compression=false

@@ -1,5 +1,13 @@
 extends Node
 
+func _contains_mesh_instance(node: Node) -> bool:
+	if node is MeshInstance3D and (node as MeshInstance3D).mesh != null:
+		return true
+	for child: Node in node.get_children():
+		if _contains_mesh_instance(child):
+			return true
+	return false
+
 func _ready() -> void:
 	await get_tree().process_frame
 	var build: ServerBuild = ServerBuild.new()
@@ -73,7 +81,7 @@ func _ready() -> void:
 		var icon: Texture2D = ComponentAssetFactory.make_icon(gpu)
 		assert(icon != null, "GPU catalog icon must be generated")
 		var model: Node3D = ComponentAssetFactory.make_model(gpu)
-		assert(model != null and model.get_child_count() >= 2, "GPU physical model must contain detailed meshes")
+		assert(model != null and _contains_mesh_instance(model), "GPU physical model must contain a loaded static mesh")
 		model.queue_free()
 
 	var original_money: int = GameState.money

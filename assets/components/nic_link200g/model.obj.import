@@ -1,0 +1,25 @@
+[remap]
+
+importer="wavefront_obj"
+importer_version=1
+type="Mesh"
+uid="uid://dfoc3ckx4pqb4"
+path="res://.godot/imported/model.obj-cc9831656cc6c85b3e23c7e52d37013d.mesh"
+
+[deps]
+
+files=["res://.godot/imported/model.obj-cc9831656cc6c85b3e23c7e52d37013d.mesh"]
+
+source_file="res://assets/components/nic_link200g/model.obj"
+dest_files=["res://.godot/imported/model.obj-cc9831656cc6c85b3e23c7e52d37013d.mesh", "res://.godot/imported/model.obj-cc9831656cc6c85b3e23c7e52d37013d.mesh"]
+
+[params]
+
+generate_tangents=true
+generate_lods=true
+generate_shadow_mesh=true
+generate_lightmap_uv2=false
+generate_lightmap_uv2_texel_size=0.2
+scale_mesh=Vector3(1, 1, 1)
+offset_mesh=Vector3(0, 0, 0)
+force_disable_mesh_compression=false

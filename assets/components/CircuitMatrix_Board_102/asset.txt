@@ -1,0 +1,4 @@
+Component ID: CircuitMatrix_Board_102
+Source resource: CircuitMatrix_Board_102.tres
+Mesh format: static OBJ
+Texture: individual baked PNG atlas

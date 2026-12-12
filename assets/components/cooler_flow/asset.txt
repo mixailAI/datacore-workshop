@@ -1,0 +1,4 @@
+Component ID: cooler_flow
+Source resource: flow_120.tres
+Mesh format: static OBJ
+Texture: individual baked PNG atlas

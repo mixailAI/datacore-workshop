@@ -1,0 +1,4 @@
+Component ID: GridLine_Cable_007
+Source resource: GridLine_Cable_007.tres
+Mesh format: static OBJ
+Texture: individual baked PNG atlas

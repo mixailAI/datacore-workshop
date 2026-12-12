@@ -1,0 +1,4 @@
+Component ID: board_matrix_z6
+Source resource: matrix_z6.tres
+Mesh format: static OBJ
+Texture: individual baked PNG atlas

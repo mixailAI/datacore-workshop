@@ -1,0 +1,4 @@
+Component ID: nic_link200g
+Source resource: link_200g.tres
+Mesh format: static OBJ
+Texture: individual baked PNG atlas

@@ -56,3 +56,9 @@ enum ComponentType {
 @export var connector_a: String = ""
 @export var connector_b: String = ""
 @export var cable_bandwidth_gbps: int = 0
+
+func model_asset_path() -> String:
+	return "res://assets/components/%s/model.obj" % id
+
+func texture_asset_path() -> String:
+	return "res://assets/components/%s/texture.png" % id

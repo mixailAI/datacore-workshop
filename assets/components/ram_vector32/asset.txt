@@ -1,0 +1,4 @@
+Component ID: ram_vector32
+Source resource: vector_d5_32.tres
+Mesh format: static OBJ
+Texture: individual baked PNG atlas

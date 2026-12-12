@@ -1,0 +1,25 @@
+[remap]
+
+importer="wavefront_obj"
+importer_version=1
+type="Mesh"
+uid="uid://nbe4vp07c2ph"
+path="res://.godot/imported/model.obj-77d43893631d307432128f401ca8c491.mesh"
+
+[deps]
+
+files=["res://.godot/imported/model.obj-77d43893631d307432128f401ca8c491.mesh"]
+
+source_file="res://assets/components/ThermaFlow_Cooler_017/model.obj"
+dest_files=["res://.godot/imported/model.obj-77d43893631d307432128f401ca8c491.mesh", "res://.godot/imported/model.obj-77d43893631d307432128f401ca8c491.mesh"]
+
+[params]
+
+generate_tangents=true
+generate_lods=true
+generate_shadow_mesh=true
+generate_lightmap_uv2=false
+generate_lightmap_uv2_texel_size=0.2
+scale_mesh=Vector3(1, 1, 1)
+offset_mesh=Vector3(0, 0, 0)
+force_disable_mesh_compression=false

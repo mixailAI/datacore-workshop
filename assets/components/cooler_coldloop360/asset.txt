@@ -1,0 +1,4 @@
+Component ID: cooler_coldloop360
+Source resource: coldloop_360.tres
+Mesh format: static OBJ
+Texture: individual baked PNG atlas

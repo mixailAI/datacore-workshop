@@ -1,0 +1,4 @@
+Component ID: chassis_atlas
+Source resource: atlas_small.tres
+Mesh format: static OBJ
+Texture: individual baked PNG atlas

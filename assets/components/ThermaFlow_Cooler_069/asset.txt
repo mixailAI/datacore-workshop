@@ -1,0 +1,4 @@
+Component ID: ThermaFlow_Cooler_069
+Source resource: ThermaFlow_Cooler_069.tres
+Mesh format: static OBJ
+Texture: individual baked PNG atlas

@@ -1,0 +1,25 @@
+[remap]
+
+importer="wavefront_obj"
+importer_version=1
+type="Mesh"
+uid="uid://mdv0if2fxd34"
+path="res://.godot/imported/model.obj-a43dd30a52303bd395874c7189315cdf.mesh"
+
+[deps]
+
+files=["res://.godot/imported/model.obj-a43dd30a52303bd395874c7189315cdf.mesh"]
+
+source_file="res://assets/components/CircuitMatrix_Board_057/model.obj"
+dest_files=["res://.godot/imported/model.obj-a43dd30a52303bd395874c7189315cdf.mesh", "res://.godot/imported/model.obj-a43dd30a52303bd395874c7189315cdf.mesh"]
+
+[params]
+
+generate_tangents=true
+generate_lods=true
+generate_shadow_mesh=true
+generate_lightmap_uv2=false
+generate_lightmap_uv2_texel_size=0.2
+scale_mesh=Vector3(1, 1, 1)
+offset_mesh=Vector3(0, 0, 0)
+force_disable_mesh_compression=false

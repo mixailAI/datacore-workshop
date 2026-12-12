@@ -1,0 +1,4 @@
+Component ID: ram_vault128
+Source resource: vault_ecc128.tres
+Mesh format: static OBJ
+Texture: individual baked PNG atlas

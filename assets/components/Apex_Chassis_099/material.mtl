@@ -1,0 +1,9 @@
+newmtl ComponentSurface
+# Material authored for Apex_Chassis_099; palette base (48, 65, 81)
+Kd 0.3098 0.7098 0.7961
+Ks 0.42 0.46 0.50
+Ns 90.0
+illum 2
+map_Kd texture.png
+map_Bump -bm 0.28 normal.png
+map_Ns roughness.png

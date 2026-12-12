@@ -1,0 +1,9 @@
+newmtl ComponentSurface
+# Material authored for Nova_Accelerator_034; palette base (88, 55, 121)
+Kd 0.5137 0.3843 0.7137
+Ks 0.42 0.46 0.50
+Ns 90.0
+illum 2
+map_Kd texture.png
+map_Bump -bm 0.28 normal.png
+map_Ns roughness.png

@@ -1,0 +1,4 @@
+Component ID: Nova_Accelerator_045
+Source resource: Nova_Accelerator_045.tres
+Mesh format: static OBJ
+Texture: individual baked PNG atlas

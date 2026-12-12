@@ -1,0 +1,4 @@
+Component ID: Apex_Chassis_102
+Source resource: Apex_Chassis_102.tres
+Mesh format: static OBJ
+Texture: individual baked PNG atlas

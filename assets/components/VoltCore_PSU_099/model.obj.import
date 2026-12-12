@@ -1,0 +1,25 @@
+[remap]
+
+importer="wavefront_obj"
+importer_version=1
+type="Mesh"
+uid="uid://jkrmqqywo1nw"
+path="res://.godot/imported/model.obj-e829ec21a75ea65d52e7cf1f9d3ce495.mesh"
+
+[deps]
+
+files=["res://.godot/imported/model.obj-e829ec21a75ea65d52e7cf1f9d3ce495.mesh"]
+
+source_file="res://assets/components/VoltCore_PSU_099/model.obj"
+dest_files=["res://.godot/imported/model.obj-e829ec21a75ea65d52e7cf1f9d3ce495.mesh", "res://.godot/imported/model.obj-e829ec21a75ea65d52e7cf1f9d3ce495.mesh"]
+
+[params]
+
+generate_tangents=true
+generate_lods=true
+generate_shadow_mesh=true
+generate_lightmap_uv2=false
+generate_lightmap_uv2_texel_size=0.2
+scale_mesh=Vector3(1, 1, 1)
+offset_mesh=Vector3(0, 0, 0)
+force_disable_mesh_compression=false

@@ -1,0 +1,4 @@
+Component ID: VoltCore_PSU_049
+Source resource: VoltCore_PSU_049.tres
+Mesh format: static OBJ
+Texture: individual baked PNG atlas

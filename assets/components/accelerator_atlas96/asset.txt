@@ -1,0 +1,4 @@
+Component ID: accelerator_atlas96
+Source resource: atlas_hbm3e.tres
+Mesh format: static OBJ
+Texture: individual baked PNG atlas

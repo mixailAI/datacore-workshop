@@ -1,0 +1,4 @@
+Component ID: cpu_quartz32
+Source resource: quartz_chiplet32.tres
+Mesh format: static OBJ
+Texture: individual baked PNG atlas

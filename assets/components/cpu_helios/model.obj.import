@@ -1,0 +1,25 @@
+[remap]
+
+importer="wavefront_obj"
+importer_version=1
+type="Mesh"
+uid="uid://xhatuwpwq1xo"
+path="res://.godot/imported/model.obj-97bc8116e4ab12289390ca798af7aafb.mesh"
+
+[deps]
+
+files=["res://.godot/imported/model.obj-97bc8116e4ab12289390ca798af7aafb.mesh"]
+
+source_file="res://assets/components/cpu_helios/model.obj"
+dest_files=["res://.godot/imported/model.obj-97bc8116e4ab12289390ca798af7aafb.mesh", "res://.godot/imported/model.obj-97bc8116e4ab12289390ca798af7aafb.mesh"]
+
+[params]
+
+generate_tangents=true
+generate_lods=true
+generate_shadow_mesh=true
+generate_lightmap_uv2=false
+generate_lightmap_uv2_texel_size=0.2
+scale_mesh=Vector3(1, 1, 1)
+offset_mesh=Vector3(0, 0, 0)
+force_disable_mesh_compression=false

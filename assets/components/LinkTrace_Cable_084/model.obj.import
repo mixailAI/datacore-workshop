@@ -1,0 +1,25 @@
+[remap]
+
+importer="wavefront_obj"
+importer_version=1
+type="Mesh"
+uid="uid://b4ax1lqdgo4x1"
+path="res://.godot/imported/model.obj-816132b9df8f65b3bc56bab0a29f30ce.mesh"
+
+[deps]
+
+files=["res://.godot/imported/model.obj-816132b9df8f65b3bc56bab0a29f30ce.mesh"]
+
+source_file="res://assets/components/LinkTrace_Cable_084/model.obj"
+dest_files=["res://.godot/imported/model.obj-816132b9df8f65b3bc56bab0a29f30ce.mesh", "res://.godot/imported/model.obj-816132b9df8f65b3bc56bab0a29f30ce.mesh"]
+
+[params]
+
+generate_tangents=true
+generate_lods=true
+generate_shadow_mesh=true
+generate_lightmap_uv2=false
+generate_lightmap_uv2_texel_size=0.2
+scale_mesh=Vector3(1, 1, 1)
+offset_mesh=Vector3(0, 0, 0)
+force_disable_mesh_compression=false

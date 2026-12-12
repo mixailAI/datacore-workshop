@@ -1,0 +1,25 @@
+[remap]
+
+importer="wavefront_obj"
+importer_version=1
+type="Mesh"
+uid="uid://gcl3g3jsf1an"
+path="res://.godot/imported/model.obj-d2dffbd5e23779a80737638adbd54699.mesh"
+
+[deps]
+
+files=["res://.godot/imported/model.obj-d2dffbd5e23779a80737638adbd54699.mesh"]
+
+source_file="res://assets/components/Apex_Chassis_015/model.obj"
+dest_files=["res://.godot/imported/model.obj-d2dffbd5e23779a80737638adbd54699.mesh", "res://.godot/imported/model.obj-d2dffbd5e23779a80737638adbd54699.mesh"]
+
+[params]
+
+generate_tangents=true
+generate_lods=true
+generate_shadow_mesh=true
+generate_lightmap_uv2=false
+generate_lightmap_uv2_texel_size=0.2
+scale_mesh=Vector3(1, 1, 1)
+offset_mesh=Vector3(0, 0, 0)
+force_disable_mesh_compression=false

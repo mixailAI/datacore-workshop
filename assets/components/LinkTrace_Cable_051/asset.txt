@@ -1,0 +1,4 @@
+Component ID: LinkTrace_Cable_051
+Source resource: LinkTrace_Cable_051.tres
+Mesh format: static OBJ
+Texture: individual baked PNG atlas
