@@ -1,6 +1,7 @@
 extends Node3D
 
 const PLAYER_SCRIPT: Script = preload("res://scripts/player_controller.gd")
+const MATERIALS: Script = preload("res://scripts/visuals/procedural_materials.gd")
 const ORDER_ID: String = "edge_media_001"
 
 var player: CharacterBody3D
@@ -8,6 +9,10 @@ var hud: Label
 var prompt: Label
 var panel: PanelContainer
 var panel_content: VBoxContainer
+var panel_title: Label
+var dimmer: ColorRect
+var balance_label: Label
+var inventory_label: Label
 var status_label: Label
 var active_panel: String = ""
 var installed: Dictionary = {}
@@ -44,27 +49,39 @@ func _on_station_interacted(station_id: String) -> void:
 		"rack": _open_panel("diagnostics")
 
 func _build_room() -> void:
-	_add_box("Floor", Vector3(12.0, 0.2, 12.0), Vector3(0.0, -0.1, 0.0), Color(0.12, 0.16, 0.2), true)
-	_add_box("BackWall", Vector3(12.0, 4.0, 0.2), Vector3(0.0, 2.0, -6.0), Color(0.08, 0.11, 0.15), true)
-	_add_box("LeftWall", Vector3(0.2, 4.0, 12.0), Vector3(-6.0, 2.0, 0.0), Color(0.08, 0.11, 0.15), true)
-	_add_box("RightWall", Vector3(0.2, 4.0, 12.0), Vector3(6.0, 2.0, 0.0), Color(0.08, 0.11, 0.15), true)
-	_add_box("Ceiling", Vector3(12.0, 0.2, 12.0), Vector3(0.0, 4.0, 0.0), Color(0.07, 0.09, 0.12), true)
-	_add_station("Supplier", "Каталог поставщика", "shop", Vector3(-3.5, 0.8, -2.0), Vector3(1.2, 1.6, 0.8), Color(0.1, 0.42, 0.5))
-	_add_station("Workbench", "Сборочный стол", "bench", Vector3(0.0, 0.5, -2.5), Vector3(2.0, 1.0, 1.0), Color(0.24, 0.42, 0.3))
-	_add_station("OrderTerminal", "Терминал заказов", "terminal", Vector3(3.2, 0.9, -2.0), Vector3(1.0, 1.8, 0.7), Color(0.44, 0.29, 0.12))
-	_add_station("Rack", "Стойка / диагностика", "rack", Vector3(4.0, 1.2, 1.5), Vector3(1.2, 2.4, 0.9), Color(0.25, 0.29, 0.39))
+	_add_box("Floor", Vector3(12.0, 0.2, 12.0), Vector3(0.0, -0.1, 0.0), Color(0.42, 0.53, 0.64), true, "floor")
+	_add_box("BackWall", Vector3(12.0, 4.0, 0.2), Vector3(0.0, 2.0, -6.0), Color(0.28, 0.35, 0.43), true, "steel")
+	_add_box("LeftWall", Vector3(0.2, 4.0, 12.0), Vector3(-6.0, 2.0, 0.0), Color(0.25, 0.32, 0.41), true, "steel")
+	_add_box("RightWall", Vector3(0.2, 4.0, 12.0), Vector3(6.0, 2.0, 0.0), Color(0.25, 0.32, 0.41), true, "steel")
+	_add_box("Ceiling", Vector3(12.0, 0.2, 12.0), Vector3(0.0, 4.0, 0.0), Color(0.19, 0.24, 0.31), true, "steel")
+	_add_box("BackWallAccent", Vector3(10.0, 0.035, 0.025), Vector3(0.0, 3.65, -5.87), Color(0.08, 0.7, 0.95), false, "screen", true)
+	_add_station("Supplier", "Каталог поставщика", "shop", Vector3(-3.5, 0.8, -2.0), Vector3(1.2, 1.6, 0.8), Color(0.08, 0.67, 0.82))
+	_add_station("Workbench", "Сборочный стол", "bench", Vector3(0.0, 0.5, -2.5), Vector3(2.0, 1.0, 1.0), Color(0.25, 0.85, 0.56))
+	_add_station("OrderTerminal", "Терминал заказов", "terminal", Vector3(3.2, 0.9, -2.0), Vector3(1.0, 1.8, 0.7), Color(1.0, 0.65, 0.25))
+	_add_station("Rack", "Стойка / диагностика", "rack", Vector3(4.0, 1.2, 1.5), Vector3(1.2, 2.4, 0.9), Color(0.42, 0.56, 1.0))
+	for index: int in range(4):
+		var x: float = -4.5 + float(index) * 3.0
+		_add_box("CeilingLight_%s" % index, Vector3(1.8, 0.045, 0.16), Vector3(x, 3.86, 0.5), Color(0.55, 0.87, 1.0), false, "screen", true)
+	_add_box("CableTray_Back", Vector3(9.0, 0.12, 0.18), Vector3(0.0, 3.45, -5.68), Color(0.16, 0.22, 0.29), false, "steel")
+	_add_box("CableTray_Left", Vector3(0.18, 0.12, 8.0), Vector3(-5.65, 3.45, -1.6), Color(0.16, 0.22, 0.29), false, "steel")
 	var environment: WorldEnvironment = WorldEnvironment.new()
 	var env: Environment = Environment.new()
 	env.background_mode = Environment.BG_COLOR
-	env.background_color = Color(0.025, 0.04, 0.065)
+	env.background_color = Color(0.012, 0.022, 0.04)
 	env.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
-	env.ambient_light_color = Color(0.56, 0.66, 0.78)
-	env.ambient_light_energy = 0.65
+	env.ambient_light_color = Color(0.42, 0.58, 0.76)
+	env.ambient_light_energy = 0.8
+	env.tonemap_mode = Environment.TONE_MAPPER_FILMIC
+	env.glow_enabled = true
+	env.glow_intensity = 0.42
+	env.glow_strength = 0.65
 	environment.environment = env
 	add_child(environment)
 	var light: DirectionalLight3D = DirectionalLight3D.new()
 	light.rotation_degrees = Vector3(-55.0, -25.0, 0.0)
-	light.light_energy = 0.9
+	light.light_color = Color(0.68, 0.82, 1.0)
+	light.light_energy = 0.55
+	light.shadow_enabled = true
 	add_child(light)
 
 func _add_station(node_name: String, station_name: String, station_id: String, position: Vector3, size: Vector3, color: Color) -> void:
@@ -77,8 +94,22 @@ func _add_station(node_name: String, station_name: String, station_id: String, p
 	var mesh: BoxMesh = BoxMesh.new()
 	mesh.size = size
 	mesh_instance.mesh = mesh
-	mesh_instance.material_override = _material(color)
+	mesh_instance.material_override = MATERIALS.make_surface(color, "steel", 0.58, 0.36)
 	body.add_child(mesh_instance)
+	var face: MeshInstance3D = MeshInstance3D.new()
+	var face_mesh: BoxMesh = BoxMesh.new()
+	face_mesh.size = Vector3(size.x * 0.76, size.y * 0.26, 0.045)
+	face.mesh = face_mesh
+	face.position = Vector3(0.0, size.y * 0.12, size.z * 0.5 + 0.028)
+	face.material_override = MATERIALS.make_surface(Color(0.035, 0.065, 0.09), "rubber", 0.12, 0.4)
+	body.add_child(face)
+	var status_strip: MeshInstance3D = MeshInstance3D.new()
+	var strip_mesh: BoxMesh = BoxMesh.new()
+	strip_mesh.size = Vector3(size.x * 0.62, 0.025, 0.018)
+	status_strip.mesh = strip_mesh
+	status_strip.position = Vector3(0.0, -size.y * 0.22, size.z * 0.5 + 0.06)
+	status_strip.material_override = MATERIALS.make_emissive(color, 1.1)
+	body.add_child(status_strip)
 	var collision: CollisionShape3D = CollisionShape3D.new()
 	var shape: BoxShape3D = BoxShape3D.new()
 	shape.size = size
@@ -91,8 +122,24 @@ func _add_station(node_name: String, station_name: String, station_id: String, p
 	label.font_size = 32
 	label.modulate = Color(0.72, 0.9, 1.0)
 	add_child(label)
+	var light: OmniLight3D = OmniLight3D.new()
+	light.position = position + Vector3(0.0, size.y * 0.55, 0.1)
+	light.light_color = color
+	light.light_energy = 0.8
+	light.omni_range = 3.8
+	light.shadow_enabled = false
+	add_child(light)
+	if station_id == "rack":
+		for unit: int in range(8):
+			var vent: MeshInstance3D = MeshInstance3D.new()
+			var vent_mesh: BoxMesh = BoxMesh.new()
+			vent_mesh.size = Vector3(size.x * 0.72, 0.035, 0.025)
+			vent.mesh = vent_mesh
+			vent.position = Vector3(0.0, -size.y * 0.34 + float(unit) * 0.24, size.z * 0.5 + 0.04)
+			vent.material_override = MATERIALS.make_surface(Color(0.08, 0.12, 0.18), "rubber", 0.15, 0.55)
+			body.add_child(vent)
 
-func _add_box(node_name: String, size: Vector3, position: Vector3, color: Color, collision_enabled: bool) -> void:
+func _add_box(node_name: String, size: Vector3, position: Vector3, color: Color, collision_enabled: bool, pattern: String = "steel", emissive: bool = false) -> void:
 	var body: StaticBody3D = StaticBody3D.new()
 	body.name = node_name
 	body.position = position
@@ -100,7 +147,7 @@ func _add_box(node_name: String, size: Vector3, position: Vector3, color: Color,
 	var mesh: BoxMesh = BoxMesh.new()
 	mesh.size = size
 	mesh_instance.mesh = mesh
-	mesh_instance.material_override = _material(color)
+	mesh_instance.material_override = MATERIALS.make_emissive(color, 1.35) if emissive else MATERIALS.make_surface(color, pattern, 0.38 if pattern == "steel" else 0.04, 0.56 if pattern == "steel" else 0.82)
 	body.add_child(mesh_instance)
 	if collision_enabled:
 		var collision: CollisionShape3D = CollisionShape3D.new()
@@ -109,12 +156,6 @@ func _add_box(node_name: String, size: Vector3, position: Vector3, color: Color,
 		collision.shape = shape
 		body.add_child(collision)
 	add_child(body)
-
-func _material(color: Color) -> StandardMaterial3D:
-	var material: StandardMaterial3D = StandardMaterial3D.new()
-	material.albedo_color = color
-	material.roughness = 0.72
-	return material
 
 func _build_player() -> void:
 	player = CharacterBody3D.new()
@@ -147,43 +188,175 @@ func _build_ui() -> void:
 	var layer: CanvasLayer = CanvasLayer.new()
 	layer.layer = 5
 	add_child(layer)
+	var root: Control = Control.new()
+	root.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	root.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	root.theme = _make_ui_theme()
+	layer.add_child(root)
+
+	var top_bar: PanelContainer = PanelContainer.new()
+	top_bar.position = Vector2(18.0, 16.0)
+	top_bar.custom_minimum_size = Vector2(650.0, 68.0)
+	top_bar.add_theme_stylebox_override("panel", _style_box(Color(0.025, 0.045, 0.075, 0.94), Color(0.16, 0.36, 0.49), 1, 13))
+	root.add_child(top_bar)
+	var top_row: HBoxContainer = HBoxContainer.new()
+	top_row.add_theme_constant_override("separation", 14)
+	top_bar.add_child(top_row)
+	var brand_mark: Label = Label.new()
+	brand_mark.text = "DC"
+	brand_mark.add_theme_font_size_override("font_size", 22)
+	brand_mark.add_theme_color_override("font_color", Color(0.14, 0.82, 1.0))
+	top_row.add_child(brand_mark)
+	var brand: VBoxContainer = VBoxContainer.new()
+	brand.add_theme_constant_override("separation", 0)
+	top_row.add_child(brand)
+	var brand_title: Label = Label.new()
+	brand_title.text = "DATACORE"
+	brand_title.add_theme_font_size_override("font_size", 18)
+	brand_title.add_theme_color_override("font_color", Color(0.89, 0.96, 1.0))
+	brand.add_child(brand_title)
+	var brand_subtitle: Label = Label.new()
+	brand_subtitle.text = "WORKSHOP / OPERATIONS"
+	brand_subtitle.add_theme_font_size_override("font_size", 10)
+	brand_subtitle.add_theme_color_override("font_color", Color(0.38, 0.58, 0.7))
+	brand.add_child(brand_subtitle)
+	var spacer: Control = Control.new()
+	spacer.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	top_row.add_child(spacer)
 	hud = Label.new()
-	hud.position = Vector2(18.0, 14.0)
-	hud.add_theme_font_size_override("font_size", 20)
-	hud.add_theme_color_override("font_color", Color(0.72, 0.91, 1.0))
-	layer.add_child(hud)
-	prompt = Label.new()
-	prompt.anchor_left = 0.0
-	prompt.anchor_right = 1.0
-	prompt.anchor_top = 1.0
-	prompt.anchor_bottom = 1.0
-	prompt.offset_top = -52.0
-	prompt.offset_bottom = -18.0
-	prompt.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	prompt.add_theme_font_size_override("font_size", 17)
-	prompt.add_theme_color_override("font_color", Color(0.9, 0.95, 1.0))
-	layer.add_child(prompt)
+	hud.add_theme_font_size_override("font_size", 12)
+	hud.add_theme_color_override("font_color", Color(0.62, 0.78, 0.87))
+	top_row.add_child(hud)
+	balance_label = Label.new()
+	balance_label.add_theme_font_size_override("font_size", 16)
+	balance_label.add_theme_color_override("font_color", Color(0.47, 0.94, 0.67))
+	top_row.add_child(balance_label)
+	inventory_label = Label.new()
+	inventory_label.add_theme_font_size_override("font_size", 12)
+	inventory_label.add_theme_color_override("font_color", Color(0.5, 0.73, 0.84))
+	top_row.add_child(inventory_label)
+
+	dimmer = ColorRect.new()
+	dimmer.color = Color(0.004, 0.012, 0.024, 0.78)
+	dimmer.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	dimmer.mouse_filter = Control.MOUSE_FILTER_STOP
+	dimmer.visible = false
+	root.add_child(dimmer)
+
 	panel = PanelContainer.new()
-	panel.position = Vector2(250.0, 80.0)
-	panel.size = Vector2(780.0, 560.0)
+	panel.set_anchors_preset(Control.PRESET_CENTER)
+	panel.offset_left = -460.0
+	panel.offset_top = -300.0
+	panel.offset_right = 460.0
+	panel.offset_bottom = 300.0
+	panel.add_theme_stylebox_override("panel", _style_box(Color(0.025, 0.042, 0.068, 0.985), Color(0.16, 0.37, 0.49), 1, 18))
 	panel.visible = false
-	layer.add_child(panel)
+	root.add_child(panel)
+	var modal_margin: MarginContainer = MarginContainer.new()
+	modal_margin.add_theme_constant_override("margin_left", 24)
+	modal_margin.add_theme_constant_override("margin_top", 20)
+	modal_margin.add_theme_constant_override("margin_right", 24)
+	modal_margin.add_theme_constant_override("margin_bottom", 20)
+	panel.add_child(modal_margin)
+	var modal_column: VBoxContainer = VBoxContainer.new()
+	modal_column.add_theme_constant_override("separation", 15)
+	modal_margin.add_child(modal_column)
+	var modal_header: HBoxContainer = HBoxContainer.new()
+	modal_column.add_child(modal_header)
+	var heading_column: VBoxContainer = VBoxContainer.new()
+	heading_column.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	modal_header.add_child(heading_column)
+	panel_title = Label.new()
+	panel_title.text = "WORKSHOP CONSOLE"
+	panel_title.add_theme_font_size_override("font_size", 22)
+	panel_title.add_theme_color_override("font_color", Color(0.9, 0.96, 1.0))
+	heading_column.add_child(panel_title)
+	var modal_subtitle: Label = Label.new()
+	modal_subtitle.text = "DATACORE SYSTEMS / LOCAL NETWORK"
+	modal_subtitle.add_theme_font_size_override("font_size", 10)
+	modal_subtitle.add_theme_color_override("font_color", Color(0.37, 0.58, 0.7))
+	heading_column.add_child(modal_subtitle)
+	var close_button: Button = Button.new()
+	close_button.text = "CLOSE [ESC]"
+	close_button.custom_minimum_size = Vector2(112.0, 36.0)
+	close_button.pressed.connect(_close_panel)
+	modal_header.add_child(close_button)
+	var separator: ColorRect = ColorRect.new()
+	separator.custom_minimum_size.y = 1.0
+	separator.color = Color(0.13, 0.29, 0.39)
+	modal_column.add_child(separator)
 	panel_content = VBoxContainer.new()
-	panel_content.add_theme_constant_override("separation", 10)
-	panel.add_child(panel_content)
+	panel_content.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	panel_content.add_theme_constant_override("separation", 12)
+	modal_column.add_child(panel_content)
+
+	var prompt_card: PanelContainer = PanelContainer.new()
+	prompt_card.set_anchors_preset(Control.PRESET_CENTER_BOTTOM)
+	prompt_card.offset_left = -270.0
+	prompt_card.offset_top = -72.0
+	prompt_card.offset_right = 270.0
+	prompt_card.offset_bottom = -20.0
+	prompt_card.add_theme_stylebox_override("panel", _style_box(Color(0.025, 0.045, 0.07, 0.91), Color(0.13, 0.29, 0.39), 1, 12))
+	root.add_child(prompt_card)
+	prompt = Label.new()
+	prompt.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	prompt.add_theme_font_size_override("font_size", 14)
+	prompt.add_theme_color_override("font_color", Color(0.76, 0.9, 0.97))
+	prompt_card.add_child(prompt)
+
 	status_label = Label.new()
-	status_label.add_theme_color_override("font_color", Color(0.55, 0.9, 0.68))
-	layer.add_child(status_label)
-	status_label.position = Vector2(18.0, 660.0)
-	var help: Label = Label.new()
-	help.text = "DataCore Workshop  •  E: взаимодействие  •  I: сборка  •  T: заказы  •  Esc: закрыть"
-	help.position = Vector2(18.0, 688.0)
-	help.add_theme_color_override("font_color", Color(0.5, 0.59, 0.68))
-	layer.add_child(help)
+	status_label.position = Vector2(22.0, 646.0)
+	status_label.custom_minimum_size = Vector2(620.0, 28.0)
+	status_label.add_theme_font_size_override("font_size", 13)
+	status_label.add_theme_color_override("font_color", Color(0.5, 0.91, 0.72))
+	root.add_child(status_label)
+	var footer: Label = Label.new()
+	footer.text = "WASD MOVE   /   MOUSE LOOK   /   E INTERACT   /   I BUILD   /   T CONTRACTS"
+	footer.position = Vector2(22.0, 690.0)
+	footer.add_theme_font_size_override("font_size", 10)
+	footer.add_theme_color_override("font_color", Color(0.34, 0.49, 0.59))
+	root.add_child(footer)
+
+func _make_ui_theme() -> Theme:
+	var theme: Theme = Theme.new()
+	theme.default_font_size = 14
+	theme.set_color("font_color", "Label", Color(0.75, 0.85, 0.92))
+	theme.set_color("font_hover_color", "Button", Color(0.94, 0.99, 1.0))
+	theme.set_color("font_pressed_color", "Button", Color(1.0, 1.0, 1.0))
+	theme.set_color("font_color", "Button", Color(0.73, 0.88, 0.96))
+	theme.set_stylebox("normal", "Button", _style_box(Color(0.055, 0.09, 0.13), Color(0.16, 0.31, 0.4), 1, 8))
+	theme.set_stylebox("hover", "Button", _style_box(Color(0.075, 0.16, 0.22), Color(0.15, 0.69, 0.82), 1, 8))
+	theme.set_stylebox("pressed", "Button", _style_box(Color(0.07, 0.25, 0.29), Color(0.22, 0.81, 0.88), 1, 8))
+	theme.set_stylebox("disabled", "Button", _style_box(Color(0.035, 0.055, 0.08), Color(0.09, 0.15, 0.19), 1, 8))
+	theme.set_stylebox("normal", "OptionButton", _style_box(Color(0.045, 0.075, 0.11), Color(0.14, 0.28, 0.37), 1, 7))
+	theme.set_stylebox("hover", "OptionButton", _style_box(Color(0.07, 0.14, 0.19), Color(0.15, 0.63, 0.77), 1, 7))
+	theme.set_stylebox("focus", "OptionButton", _style_box(Color(0.07, 0.14, 0.19), Color(0.15, 0.63, 0.77), 1, 7))
+	theme.set_stylebox("panel", "PanelContainer", _style_box(Color(0.025, 0.045, 0.07), Color(0.14, 0.3, 0.4), 1, 10))
+	theme.set_color("font_color", "OptionButton", Color(0.72, 0.87, 0.95))
+	return theme
+
+func _style_box(background: Color, border: Color, border_width: int, radius: int) -> StyleBoxFlat:
+	var style: StyleBoxFlat = StyleBoxFlat.new()
+	style.bg_color = background
+	style.border_color = border
+	style.set_border_width_all(border_width)
+	style.set_corner_radius_all(radius)
+	style.content_margin_left = 14.0
+	style.content_margin_top = 8.0
+	style.content_margin_right = 14.0
+	style.content_margin_bottom = 8.0
+	return style
 
 func _open_panel(panel_name: String) -> void:
 	active_panel = panel_name
 	panel.visible = true
+	dimmer.visible = true
+	prompt.get_parent().visible = false
+	match panel_name:
+		"shop": panel_title.text = "SUPPLY NETWORK"
+		"build": panel_title.text = "ASSEMBLY BAY"
+		"orders": panel_title.text = "CONTRACT TERMINAL"
+		"diagnostics": panel_title.text = "RACK TELEMETRY"
 	player.controls_enabled = false
 	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
 	_clear_panel()
@@ -195,6 +368,8 @@ func _open_panel(panel_name: String) -> void:
 
 func _close_panel() -> void:
 	panel.visible = false
+	dimmer.visible = false
+	prompt.get_parent().visible = true
 	active_panel = ""
 	player.controls_enabled = true
 	Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
@@ -206,8 +381,8 @@ func _clear_panel() -> void:
 func _add_title(text: String) -> void:
 	var title: Label = Label.new()
 	title.text = text
-	title.add_theme_font_size_override("font_size", 25)
-	title.add_theme_color_override("font_color", Color(0.55, 0.85, 1.0))
+	title.add_theme_font_size_override("font_size", 19)
+	title.add_theme_color_override("font_color", Color(0.34, 0.84, 0.97))
 	panel_content.add_child(title)
 
 func _add_button(text: String, callback: Callable) -> void:
@@ -218,23 +393,64 @@ func _add_button(text: String, callback: Callable) -> void:
 	panel_content.add_child(button)
 
 func _show_shop() -> void:
-	_add_title("ПОСТАВЩИК / каталог оборудования")
+	_add_title("Каталог оборудования")
 	var money: Label = Label.new()
-	money.text = "Баланс: %s cr — кликни компонент, чтобы купить" % GameState.money
+	money.text = "Доступно %s cr  /  Новые детали добавляются в инвентарь после покупки." % GameState.money
+	money.add_theme_color_override("font_color", Color(0.52, 0.72, 0.82))
 	panel_content.add_child(money)
 	var scroll: ScrollContainer = ScrollContainer.new()
 	scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	panel_content.add_child(scroll)
 	var list: VBoxContainer = VBoxContainer.new()
+	list.add_theme_constant_override("separation", 8)
 	list.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	scroll.add_child(list)
 	for component: ComponentData in ComponentDatabase.get_all_components():
+		var card: PanelContainer = PanelContainer.new()
+		card.add_theme_stylebox_override("panel", _style_box(Color(0.04, 0.067, 0.1), Color(0.1, 0.21, 0.29), 1, 9))
+		list.add_child(card)
+		var row: HBoxContainer = HBoxContainer.new()
+		row.add_theme_constant_override("separation", 12)
+		card.add_child(row)
+		var category: Label = Label.new()
+		category.text = _category_code(component)
+		category.custom_minimum_size = Vector2(48.0, 40.0)
+		category.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		category.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+		category.add_theme_color_override("font_color", Color(0.2, 0.82, 0.94))
+		category.add_theme_font_size_override("font_size", 12)
+		row.add_child(category)
+		var details: VBoxContainer = VBoxContainer.new()
+		details.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		details.add_theme_constant_override("separation", 2)
+		row.add_child(details)
+		var item_name: Label = Label.new()
+		item_name.text = component.display_name
+		item_name.add_theme_color_override("font_color", Color(0.84, 0.93, 0.98))
+		details.add_child(item_name)
+		var item_specs: Label = Label.new()
+		item_specs.text = _component_detail(component)
+		item_specs.add_theme_font_size_override("font_size", 11)
+		item_specs.add_theme_color_override("font_color", Color(0.43, 0.61, 0.71))
+		details.add_child(item_specs)
 		var button: Button = Button.new()
-		button.text = "%s  —  %s cr  |  %s" % [component.display_name, component.price, _component_detail(component)]
-		button.custom_minimum_size.y = 38.0
+		button.text = "%s cr  /  BUY" % component.price
+		button.custom_minimum_size = Vector2(146.0, 42.0)
 		button.pressed.connect(_purchase.bind(component.id))
-		list.add_child(button)
+		row.add_child(button)
 	_add_button("Закрыть", _close_panel)
+
+func _category_code(component: ComponentData) -> String:
+	match component.component_type:
+		ComponentData.ComponentType.CPU: return "CPU"
+		ComponentData.ComponentType.MOTHERBOARD: return "BOARD"
+		ComponentData.ComponentType.RAM: return "MEM"
+		ComponentData.ComponentType.STORAGE: return "SSD"
+		ComponentData.ComponentType.PSU: return "POWER"
+		ComponentData.ComponentType.CHASSIS: return "CASE"
+		ComponentData.ComponentType.COOLER: return "THERM"
+		ComponentData.ComponentType.NIC: return "NET"
+		_: return "PART"
 
 func _component_detail(component: ComponentData) -> String:
 	if component.component_type == ComponentData.ComponentType.CPU:
@@ -259,28 +475,37 @@ func _purchase(component_id: String) -> void:
 	_open_panel("shop")
 
 func _show_build() -> void:
-	_add_title("СБОРКА / сборочный стол")
+	_add_title("Конфигурация сервера")
 	var hint: Label = Label.new()
-	hint.text = "Выбери слот, затем установи деталь из инвентаря. Сборка требует все 8 базовых компонентов."
+	hint.text = "Выбери компонент в каждом слоте. Совместимость и лимиты питания проверяются автоматически."
 	hint.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	hint.add_theme_color_override("font_color", Color(0.52, 0.72, 0.82))
 	panel_content.add_child(hint)
 	var scroll: ScrollContainer = ScrollContainer.new()
 	scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	panel_content.add_child(scroll)
 	var list: VBoxContainer = VBoxContainer.new()
+	list.add_theme_constant_override("separation", 6)
 	list.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	scroll.add_child(list)
 	var slots: Array[String] = ["chassis", "motherboard", "cpu", "cooler", "ram", "storage", "psu", "nic"]
 	for slot_name: String in slots:
+		var card: PanelContainer = PanelContainer.new()
+		card.add_theme_stylebox_override("panel", _style_box(Color(0.035, 0.058, 0.088), Color(0.09, 0.18, 0.25), 1, 7))
+		list.add_child(card)
 		var row: HBoxContainer = HBoxContainer.new()
-		list.add_child(row)
+		row.add_theme_constant_override("separation", 10)
+		card.add_child(row)
 		var current_id: String = GameState.server_build.get_part_id(slot_name)
 		var label: Label = Label.new()
-		label.text = "%s: %s" % [slot_name.to_upper(), ComponentDatabase.get_component(current_id).display_name if current_id != "" and ComponentDatabase.get_component(current_id) != null else "—"]
-		label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		label.text = "%s  /  %s" % [slot_name.to_upper(), ComponentDatabase.get_component(current_id).display_name if current_id != "" and ComponentDatabase.get_component(current_id) != null else "EMPTY"]
+		label.custom_minimum_size.x = 280.0
+		label.add_theme_font_size_override("font_size", 12)
+		label.add_theme_color_override("font_color", Color(0.72, 0.85, 0.92))
 		row.add_child(label)
 		var options: OptionButton = OptionButton.new()
-		options.custom_minimum_size.x = 300.0
+		options.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		options.custom_minimum_size.x = 280.0
 		options.add_item("Установить из инвентаря")
 		options.set_item_metadata(0, "")
 		var item_index: int = 1
@@ -359,20 +584,31 @@ func _run_test() -> void:
 
 func _show_diagnostics_result(result: Dictionary) -> void:
 	_clear_panel()
-	_add_title("РЕЗУЛЬТАТ ДИАГНОСТИКИ")
+	_add_title("Отчёт диагностики")
+	var card: PanelContainer = PanelContainer.new()
+	card.add_theme_stylebox_override("panel", _style_box(Color(0.04, 0.07, 0.1), Color(0.12, 0.26, 0.35), 1, 10))
+	panel_content.add_child(card)
 	var text: Label = Label.new()
-	text.text = "POST: %s\nРасчётная температура: %s C\nПотребление: %s W\nBenchmark: %s" % [
-		"УСПЕШНО" if result["post"] else "ОШИБКА",
+	text.text = "POST   %s\n\nТемпература   %s °C\nПотребление   %s W\nBenchmark   %s" % [
+		"PASS" if result["post"] else "FAIL",
 		result["temperature_c"],
 		result["estimated_power"],
 		result["performance"]
 	]
+	text.add_theme_font_size_override("font_size", 16)
+	text.add_theme_color_override("font_color", Color(0.78, 0.89, 0.95))
 	if not result["errors"].is_empty():
-		text.text += "\n\nПроблемы:\n• " + "\n• ".join(result["errors"])
+		text.text += "\n\nISSUES\n— " + "\n— ".join(result["errors"])
+	else:
+		text.text += "\n\nВсе проверки пройдены. Сервер готов к сдаче."
+		text.add_theme_color_override("font_color", Color(0.55, 0.92, 0.73))
 	text.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	panel_content.add_child(text)
-	_add_button("Сдать заказ", _submit_order)
-	_add_button("Вернуться к сборке", _show_build)
+	card.add_child(text)
+	_add_button("Сдать заказ  /  SUBMIT CONTRACT", _submit_order)
+	_add_button("Вернуться к сборке", func() -> void:
+		_clear_panel()
+		_show_build()
+	)
 	_add_button("Закрыть", _close_panel)
 
 func _show_diagnostics() -> void:
@@ -397,7 +633,13 @@ func _show_order() -> void:
 		order.reward, order.xp_reward, order.reputation_reward, order.deadline_days
 	]
 	details.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	panel_content.add_child(details)
+	details.add_theme_font_size_override("font_size", 15)
+	details.add_theme_color_override("font_color", Color(0.75, 0.87, 0.93))
+	var card: PanelContainer = PanelContainer.new()
+	card.custom_minimum_size.y = 230.0
+	card.add_theme_stylebox_override("panel", _style_box(Color(0.04, 0.07, 0.1), Color(0.12, 0.26, 0.35), 1, 10))
+	panel_content.add_child(card)
+	card.add_child(details)
 	_add_button("Принять заказ", func() -> void:
 		OrderManager.select_order(ORDER_ID)
 		_set_status("Заказ принят: " + order.title)
@@ -440,9 +682,9 @@ func _sync_build_from_state() -> void:
 
 func _refresh_hud() -> void:
 	if hud != null:
-		hud.text = "DataCore Workshop  |  %s cr  |  Lv.%s  |  Репутация %s  |  Инвентарь %s шт." % [
-			GameState.money, GameState.level, GameState.reputation, _inventory_count()
-		]
+		hud.text = "LV.%s  /  REP %s" % [GameState.level, GameState.reputation]
+		balance_label.text = "%s CR" % GameState.money
+		inventory_label.text = "PARTS %s" % _inventory_count()
 
 func _inventory_count() -> int:
 	var total: int = 0
