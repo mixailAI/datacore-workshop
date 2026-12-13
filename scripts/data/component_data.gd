@@ -63,4 +63,4 @@ func model_asset_path() -> String:
 	return "res://assets/components/%s/model.obj" % id
 
 func texture_asset_path() -> String:
-	return "res://assets/components/%s/texture.png" % id
+	return "res://assets/shared/component_type_%s.png" % component_type

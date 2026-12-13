@@ -1,4 +1,4 @@
-# Baked static asset authored for one catalog component.
+# Static mesh using a shared component-type material atlas.
 mtllib material.mtl
 o CircuitMatrix_Board_119
 v -0.28130 -0.01750 -0.23280

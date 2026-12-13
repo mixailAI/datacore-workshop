@@ -1,4 +1,4 @@
-# Baked static asset authored for one catalog component.
+# Static mesh using a shared component-type material atlas.
 mtllib material.mtl
 o Apex_Chassis_008
 v -0.38540 -0.14000 -0.31000

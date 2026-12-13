@@ -1,4 +1,4 @@
-# Baked static asset authored for one catalog component.
+# Static mesh using a shared component-type material atlas.
 mtllib material.mtl
 o VoltCore_PSU_052
 v -0.15640 -0.11500 -0.15000

@@ -1,4 +1,4 @@
 Component ID: Apex_Chassis_020
 Source resource: Apex_Chassis_020.tres
 Mesh format: static OBJ
-Texture: individual baked PNG atlas
+Texture: shared baked albedo atlas for component type 7

@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Offline authoring tool: bake one static OBJ and texture per component Resource."""
+"""Offline authoring tool: bake one static OBJ and albedo texture per component."""
 
 from __future__ import annotations
 
@@ -13,7 +13,9 @@ from pathlib import Path
 PROJECT = Path(__file__).resolve().parents[1]
 RESOURCE_ROOT = PROJECT / "resources" / "components"
 ASSET_ROOT = PROJECT / "assets" / "components"
+SHARED_ASSET_ROOT = PROJECT / "assets" / "shared"
 TEXTURE_SIZE = 128
+INDIVIDUALLY_AUTHORED_IDS = {"accelerator_atlas96"}
 
 PALETTES = {
     0: ((52, 94, 122), (180, 193, 184)),
@@ -141,7 +143,7 @@ class Obj:
 
     def write(self, path: Path, object_name: str) -> None:
         with path.open("w", encoding="ascii") as output:
-            output.write("# Baked static asset authored for one catalog component.\n")
+            output.write("# Static mesh using a shared component-type material atlas.\n")
             output.write("mtllib material.mtl\no " + object_name + "\n")
             for v in self.vertices:
                 output.write("v %.5f %.5f %.5f\n" % v)
@@ -281,9 +283,7 @@ def write_mtl(path: Path, component_id: str, kind: int) -> None:
         + "Ks 0.42 0.46 0.50\n"
         + "Ns 90.0\n"
         + "illum 2\n"
-        + "map_Kd texture.png\n"
-        + "map_Bump -bm 0.28 normal.png\n"
-        + "map_Ns roughness.png\n"
+        + f"map_Kd ../../shared/component_type_{kind}.png\n"
     )
     path.write_text(text, encoding="ascii")
 
@@ -292,23 +292,38 @@ def main() -> None:
     components = parse_resources()
     if not components:
         raise SystemExit("No ComponentData resources found.")
+    SHARED_ASSET_ROOT.mkdir(parents=True, exist_ok=True)
+    component_types = sorted({kind for _, _, kind in components})
+    for kind in component_types:
+        write_texture(
+            SHARED_ASSET_ROOT / f"component_type_{kind}.png",
+            f"shared-component-type-{kind}",
+            kind,
+        )
+    generated_count = 0
     for component_id, display_name, kind in components:
+        if component_id in INDIVIDUALLY_AUTHORED_IDS:
+            continue
         folder = ASSET_ROOT / component_id
         folder.mkdir(parents=True, exist_ok=True)
         mesh = build_mesh(kind, int(hashlib.sha256(component_id.encode()).hexdigest()[:8], 16))
         mesh.write(folder / "model.obj", component_id)
         write_mtl(folder / "material.mtl", component_id, kind)
-        write_texture(folder / "texture.png", component_id, kind)
-        write_texture(folder / "normal.png", component_id, kind, "normal")
-        write_texture(folder / "roughness.png", component_id, kind, "roughness")
+        for obsolete_name in ("texture.png", "normal.png", "roughness.png"):
+            obsolete_path = folder / obsolete_name
+            obsolete_path.unlink(missing_ok=True)
+            Path(str(obsolete_path) + ".import").unlink(missing_ok=True)
         (folder / "asset.txt").write_text(
             f"Component ID: {component_id}\n"
             f"Source resource: {display_name}.tres\n"
             f"Mesh format: static OBJ\n"
-            f"Texture: individual baked PNG atlas\n",
+            f"Texture: shared baked albedo atlas for component type {kind}\n",
             encoding="utf-8",
         )
-    print(f"Authored {len(components)} static component asset sets at {ASSET_ROOT}")
+        generated_count += 1
+    print(
+        f"Authored {generated_count} procedural component assets and shared type textures at {ASSET_ROOT}"
+    )
 
 
 if __name__ == "__main__":

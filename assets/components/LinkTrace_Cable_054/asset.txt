@@ -1,4 +1,4 @@
 Component ID: LinkTrace_Cable_054
 Source resource: LinkTrace_Cable_054.tres
 Mesh format: static OBJ
-Texture: individual baked PNG atlas
+Texture: shared baked albedo atlas for component type 10

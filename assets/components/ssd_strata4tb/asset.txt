@@ -1,4 +1,4 @@
 Component ID: ssd_strata4tb
 Source resource: strata_nvme4tb.tres
 Mesh format: static OBJ
-Texture: individual baked PNG atlas
+Texture: shared baked albedo atlas for component type 3

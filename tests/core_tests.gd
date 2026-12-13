@@ -15,6 +15,15 @@ func _contains_mesh_instance(node: Node) -> bool:
 			return true
 	return false
 
+func _find_mesh_instance(node: Node) -> MeshInstance3D:
+	if node is MeshInstance3D:
+		return node as MeshInstance3D
+	for child: Node in node.get_children():
+		var mesh_instance: MeshInstance3D = _find_mesh_instance(child)
+		if mesh_instance != null:
+			return mesh_instance
+	return null
+
 func _mesh_surface_count(node: Node) -> int:
 	if node is MeshInstance3D and (node as MeshInstance3D).mesh != null:
 		return (node as MeshInstance3D).mesh.get_surface_count()
@@ -376,6 +385,16 @@ func _ready() -> void:
 		var model: Node3D = ComponentAssetFactoryScript.make_model(gpu)
 		assert(model != null and _contains_mesh_instance(model), "GPU physical model must contain a loaded static mesh")
 		assert(_mesh_surface_count(model) >= 8, "The authored accelerator must retain its separate material surfaces")
+		var standard_component: ComponentDataScript = ComponentDatabase.get_component("cpu_helios")
+		var standard_model: Node3D = ComponentAssetFactoryScript.make_model(standard_component)
+		var standard_mesh: MeshInstance3D = _find_mesh_instance(standard_model)
+		assert(standard_mesh != null and standard_mesh.mesh != null, "Catalog model must expose its authored mesh")
+		var standard_material: Material = standard_mesh.mesh.surface_get_material(0)
+		assert(
+			standard_material is StandardMaterial3D and (standard_material as StandardMaterial3D).albedo_texture != null,
+			"Imported model material must resolve its shared component-type texture"
+		)
+		standard_model.queue_free()
 		var accelerator_vertex_count: int = _mesh_vertex_count(model)
 		assert(accelerator_vertex_count >= 3000, "The authored accelerator must retain its detailed geometry (%d vertices)" % accelerator_vertex_count)
 		model.queue_free()
