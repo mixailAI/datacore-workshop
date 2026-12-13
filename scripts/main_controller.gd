@@ -1525,7 +1525,8 @@ func _close_panel() -> void:
 
 func _clear_panel() -> void:
 	for child: Node in panel_content.get_children():
-		child.queue_free()
+		panel_content.remove_child(child)
+		child.free()
 
 func _add_title(text: String) -> void:
 	var title: Label = Label.new()
@@ -1983,9 +1984,13 @@ func _spawn_rack_server(index: int) -> void:
 	rack_slot_nodes.append(server)
 
 func _sync_rack_visuals() -> void:
+	for child: Node in get_children():
+		if str(child.name).begins_with("RackServer_"):
+			remove_child(child)
+			child.free()
+	rack_slot_nodes.clear()
 	for index: int in range(GameState.rack_servers.size()):
-		if not has_node("RackServer_%s" % index):
-			_spawn_rack_server(index)
+		_spawn_rack_server(index)
 
 func _slot_for(component: ComponentDataScript) -> String:
 	match component.component_type:
@@ -2361,9 +2366,16 @@ func _save_game() -> void:
 	_set_status("Сохранение " + ("успешно." if SaveManager.save_game() else "не удалось."))
 
 func _load_game() -> void:
-	_set_status("Загрузка " + ("успешна." if SaveManager.load_game() else "не удалась или сейв отсутствует."))
+	var loaded: bool = SaveManager.load_game()
+	_set_status("Загрузка " + ("успешна." if loaded else "не удалась или сейв отсутствует."))
+	if loaded:
+		_sync_build_from_state()
+		_refresh_assembly_visuals()
+		_sync_rack_visuals()
+		_refresh_client_nameplate()
 	_refresh_hud()
-	_open_panel("orders")
+	if active_panel == "orders":
+		_open_panel("orders")
 
 func _sync_build_from_state() -> void:
 	installed = GameState.server_build.parts.duplicate(true)

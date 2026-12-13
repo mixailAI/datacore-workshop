@@ -9,6 +9,8 @@ func _ready() -> void:
 	var original_build: Resource = GameState.server_build.duplicate(true)
 	var original_inventory: Dictionary = GameState.inventory.duplicate(true)
 	var original_money: int = GameState.money
+	var original_rack_servers: Array[Dictionary] = GameState.rack_servers.duplicate(true)
+	var original_rack_used_u: int = GameState.rack_used_u
 	var game: Node3D = load("res://scenes/main.tscn").instantiate()
 	add_child(game)
 	await get_tree().process_frame
@@ -63,6 +65,17 @@ func _ready() -> void:
 	GameState.server_build = original_build
 	GameState.inventory = original_inventory
 	GameState.money = original_money
+	GameState.rack_servers = [{"name": "Restored-Server", "build": {}, "power_watts": 500, "u": 2, "online": true}]
+	GameState.rack_used_u = 2
+	game.call("_sync_rack_visuals")
+	assert(game.find_child("RackServer_0", true, false) != null, "Loading rack state must restore the rack server visual")
+	GameState.rack_servers = []
+	GameState.rack_used_u = 0
+	game.call("_sync_rack_visuals")
+	assert(game.find_child("RackServer_0", true, false) == null, "Restored rack visuals must be removed when rack state is empty")
+	GameState.rack_servers = original_rack_servers
+	GameState.rack_used_u = original_rack_used_u
+	game.call("_sync_rack_visuals")
 	game.call("_refresh_assembly_visuals")
 	game.call("_close_panel")
 	game.call("_open_panel", "shop")
