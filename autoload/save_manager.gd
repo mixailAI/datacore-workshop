@@ -5,7 +5,7 @@ const OrderDataScript = preload("res://scripts/data/order_data.gd")
 const SAVE_PATH: String = "user://datacore_save.json"
 const TEMP_PATH: String = "user://datacore_save.json.tmp"
 const BACKUP_PATH: String = "user://datacore_save.json.bak"
-const SAVE_VERSION: int = 4
+const SAVE_VERSION: int = 5
 const SLOT_TYPES: Dictionary = {
 	"chassis": ComponentDataScript.ComponentType.CHASSIS,
 	"motherboard": ComponentDataScript.ComponentType.MOTHERBOARD,
@@ -37,6 +37,7 @@ func save_game() -> bool:
 		"lifetime_operating_costs": GameState.lifetime_operating_costs,
 		"last_daily_expense": GameState.last_daily_expense,
 		"cooling_mode": GameState.cooling_mode,
+		"owned_licenses": GameState.owned_licenses,
 		"server_build": GameState.server_build.parts,
 		"thermal_paste_applied": GameState.server_build.thermal_paste_applied,
 		"fasteners_installed": GameState.server_build.fasteners_installed,
@@ -129,6 +130,7 @@ func load_game() -> bool:
 	GameState.lifetime_operating_costs = int(data["lifetime_operating_costs"])
 	GameState.last_daily_expense = int(data["last_daily_expense"])
 	GameState.cooling_mode = int(data["cooling_mode"])
+	GameState.owned_licenses = _string_array(data["owned_licenses"])
 	GameState.server_build.parts = data["server_build"].duplicate(true)
 	GameState.server_build.thermal_paste_applied = data["thermal_paste_applied"]
 	GameState.server_build.fasteners_installed = int(data["fasteners_installed"])
@@ -161,6 +163,9 @@ func _migrate_save(data: Dictionary) -> Dictionary:
 		migrated["version"] = 3
 	if migrated.get("version") == 3:
 		migrated["cooling_mode"] = 1
+		migrated["version"] = 4
+	if migrated.get("version") == 4:
+		migrated["owned_licenses"] = []
 		migrated["version"] = SAVE_VERSION
 	return migrated
 
@@ -168,7 +173,7 @@ func _validate_save(data: Dictionary) -> String:
 	var required_keys: Array[String] = [
 		"version", "money", "xp", "level", "reputation", "inventory", "active_order_id",
 		"contract_accepted", "contract_days_remaining", "contract_budget_spent",
-		"workdays_elapsed", "lifetime_operating_costs", "last_daily_expense", "cooling_mode",
+		"workdays_elapsed", "lifetime_operating_costs", "last_daily_expense", "cooling_mode", "owned_licenses",
 		"server_build", "thermal_paste_applied", "fasteners_installed", "assembly_steps",
 		"thermal_paste", "game_mode", "sandbox_mode", "cable_inventory",
 		"cable_connections", "rack_used_u", "rack_servers"
@@ -189,6 +194,17 @@ func _validate_save(data: Dictionary) -> String:
 			return "field '%s' must be a non-negative integer" % key
 	if not _is_int_in_range(data["cooling_mode"], 0, 2):
 		return "cooling_mode is out of range"
+	if not data["owned_licenses"] is Array:
+		return "owned_licenses must be an array"
+	var seen_licenses: Dictionary = {}
+	for license_id: Variant in data["owned_licenses"]:
+		if not license_id is String or license_id.is_empty():
+			return "owned_licenses contains an invalid entry"
+		if seen_licenses.has(license_id):
+			return "owned_licenses contains a duplicate entry"
+		if LicenseManager.get_license(license_id) == null:
+			return "owned_licenses references an unknown license"
+		seen_licenses[license_id] = true
 	if int(data["last_daily_expense"]) > int(data["lifetime_operating_costs"]):
 		return "last_daily_expense exceeds lifetime operating costs"
 	if not _is_int_in_range(data["level"], 1, 2147483647):

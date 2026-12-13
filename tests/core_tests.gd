@@ -88,6 +88,27 @@ func _ready() -> void:
 	build.mark_step("thermal-paste")
 	assert(build.assembly_steps.has("thermal-paste"), "Assembly stage should be recorded")
 
+	var gpu_component: ComponentDataScript = ComponentDatabase.get_component("accelerator_atlas96")
+	assert(gpu_component != null, "Licensed accelerator fixture must exist")
+	var original_licenses: Array[String] = GameState.owned_licenses.duplicate()
+	var original_license_money: int = GameState.money
+	var original_license_level: int = GameState.level
+	var original_license_reputation: int = GameState.reputation
+	GameState.owned_licenses.clear()
+	GameState.money = 20000
+	GameState.level = 3
+	GameState.reputation = 15
+	assert(not LicenseManager.is_component_allowed(gpu_component), "Accelerators must require their integration license")
+	assert(not EconomyManager.purchase(gpu_component.id), "Unlicensed components must not be purchasable")
+	assert(EconomyManager.purchase_license("accelerator_integration"), "Eligible operators must be able to acquire the accelerator license")
+	assert(LicenseManager.is_component_allowed(gpu_component), "Acquiring a license must unlock its component categories")
+	assert(EconomyManager.purchase(gpu_component.id), "Licensed components must become purchasable")
+	assert(GameState.remove_inventory(gpu_component.id), "License purchase test must restore its purchased component")
+	GameState.owned_licenses = original_licenses
+	GameState.money = original_license_money
+	GameState.level = original_license_level
+	GameState.reputation = original_license_reputation
+
 	var ai_build: ServerBuildScript = ServerBuildScript.new()
 	ai_build.parts = {
 		"chassis": "chassis_atlas",
@@ -301,11 +322,12 @@ func _ready() -> void:
 	assert(not EconomyManager.purchase("cpu_helios"), "Purchase must fail with insufficient funds")
 	assert(GameState.money == 0, "Failed purchase must not change balance")
 	var valid_save: Dictionary = {
-		"version": 4, "money": 0, "xp": 0, "level": 1, "reputation": 0,
+		"version": 5, "money": 0, "xp": 0, "level": 1, "reputation": 0,
 		"inventory": {}, "active_order_id": "", "contract_accepted": false,
 		"contract_days_remaining": 0, "contract_budget_spent": 0, "server_build": {},
 		"workdays_elapsed": 0, "lifetime_operating_costs": 0, "last_daily_expense": 0,
 		"cooling_mode": 1,
+		"owned_licenses": [],
 		"thermal_paste_applied": false, "fasteners_installed": 0, "assembly_steps": [],
 		"thermal_paste": 0, "game_mode": int(GameState.game_mode), "sandbox_mode": false,
 		"cable_inventory": {}, "cable_connections": [], "rack_used_u": 0, "rack_servers": []
@@ -323,6 +345,7 @@ func _ready() -> void:
 	legacy_save.erase("contract_days_remaining")
 	legacy_save.erase("contract_budget_spent")
 	legacy_save.erase("cooling_mode")
+	legacy_save.erase("owned_licenses")
 	var migrated_save: Dictionary = SaveManager._migrate_save(legacy_save)
 	assert(SaveManager._validate_save(migrated_save).is_empty(), "Version 1 saves must migrate to the current contract schema")
 	legacy_save["active_order_id"] = "edge_media_001"
@@ -335,17 +358,28 @@ func _ready() -> void:
 	version_two_save.erase("lifetime_operating_costs")
 	version_two_save.erase("last_daily_expense")
 	version_two_save.erase("cooling_mode")
+	version_two_save.erase("owned_licenses")
 	var migrated_v2_save: Dictionary = SaveManager._migrate_save(version_two_save)
 	assert(SaveManager._validate_save(migrated_v2_save).is_empty(), "Version 2 saves must migrate to the current finance schema")
 	var version_three_save: Dictionary = valid_save.duplicate(true)
 	version_three_save["version"] = 3
 	version_three_save.erase("cooling_mode")
+	version_three_save.erase("owned_licenses")
 	var migrated_v3_save: Dictionary = SaveManager._migrate_save(version_three_save)
 	assert(migrated_v3_save["cooling_mode"] == 1, "Version 3 saves must migrate to balanced cooling")
 	assert(SaveManager._validate_save(migrated_v3_save).is_empty(), "Version 3 saves must migrate to the current cooling schema")
+	var version_four_save: Dictionary = valid_save.duplicate(true)
+	version_four_save["version"] = 4
+	version_four_save.erase("owned_licenses")
+	var migrated_v4_save: Dictionary = SaveManager._migrate_save(version_four_save)
+	assert(migrated_v4_save["owned_licenses"].is_empty(), "Version 4 saves must migrate without granting paid licenses")
+	assert(SaveManager._validate_save(migrated_v4_save).is_empty(), "Version 4 saves must migrate to the current license schema")
 	var invalid_cooling_save: Dictionary = valid_save.duplicate(true)
 	invalid_cooling_save["cooling_mode"] = 3
 	assert(not SaveManager._validate_save(invalid_cooling_save).is_empty(), "Unsupported cooling modes must be rejected in saves")
+	var invalid_license_save: Dictionary = valid_save.duplicate(true)
+	invalid_license_save["owned_licenses"] = ["unknown_license"]
+	assert(not SaveManager._validate_save(invalid_license_save).is_empty(), "Saves must reject unknown license IDs")
 	assert(GameState.money == 0, "Save validation must not mutate player state")
 	GameState.money = original_money
 

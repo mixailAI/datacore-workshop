@@ -1,0 +1,15 @@
+[gd_resource type="Resource" script_class="LicenseData" load_steps=2 format=3]
+
+[ext_resource path="res://scripts/data/license_data.gd" type="Script" id="1"]
+
+[resource]
+script = ExtResource("1")
+id = "fabric_operations"
+display_name_ru = "Эксплуатация сетевой инфраструктуры"
+display_name_en = "Network infrastructure operations"
+description_ru = "Разрешает закупку коммутационного оборудования и кабелей передачи данных."
+description_en = "Authorizes purchases of network switches and data cabling."
+price = 900
+required_level = 1
+required_reputation = 0
+component_types = Array[int]([10, 11])

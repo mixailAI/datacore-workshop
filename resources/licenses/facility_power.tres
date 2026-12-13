@@ -1,0 +1,15 @@
+[gd_resource type="Resource" script_class="LicenseData" load_steps=2 format=3]
+
+[ext_resource path="res://scripts/data/license_data.gd" type="Script" id="1"]
+
+[resource]
+script = ExtResource("1")
+id = "facility_power"
+display_name_ru = "Энергетика серверного зала"
+display_name_en = "Data hall power systems"
+description_ru = "Открывает стойки, PDU и системы бесперебойного питания."
+description_en = "Unlocks racks, PDUs, and uninterruptible power systems."
+price = 1600
+required_level = 2
+required_reputation = 10
+component_types = Array[int]([12, 13, 14])

@@ -1,0 +1,15 @@
+[gd_resource type="Resource" script_class="LicenseData" load_steps=2 format=3]
+
+[ext_resource path="res://scripts/data/license_data.gd" type="Script" id="1"]
+
+[resource]
+script = ExtResource("1")
+id = "accelerator_integration"
+display_name_ru = "Интеграция вычислительных ускорителей"
+display_name_en = "Accelerator integration"
+description_ru = "Открывает закупку GPU-ускорителей для рабочих нагрузок машинного обучения."
+description_en = "Unlocks GPU accelerators for machine-learning workloads."
+price = 2800
+required_level = 3
+required_reputation = 15
+component_types = Array[int]([4])

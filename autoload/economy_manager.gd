@@ -11,6 +11,8 @@ func purchase(component_id: String) -> bool:
 		if component != null and component.price < 0:
 			push_error("Cannot purchase a component with a negative price: " + component_id)
 		return false
+	if not LicenseManager.is_component_allowed(component):
+		return false
 	if GameState.money < component.price:
 		return false
 	if not OrderManager.can_purchase(component.price):
@@ -28,6 +30,9 @@ func purchase(component_id: String) -> bool:
 	GameState.money -= component.price
 	EventBus.component_purchased.emit(component_id)
 	return true
+
+func purchase_license(license_id: String) -> bool:
+	return LicenseManager.purchase(license_id)
 
 func estimate_daily_operating_cost() -> Dictionary:
 	var rack_power_watts: int = FacilitySimulationScript.rack_power_watts(GameState.rack_servers)

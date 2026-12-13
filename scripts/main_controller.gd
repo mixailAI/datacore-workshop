@@ -4,6 +4,7 @@ const PLAYER_SCRIPT: Script = preload("res://scripts/player_controller.gd")
 const MATERIALS: Script = preload("res://scripts/visuals/procedural_materials.gd")
 const ASSET_FACTORY: Script = preload("res://scripts/visuals/component_asset_factory.gd")
 const ComponentDataScript = preload("res://scripts/data/component_data.gd")
+const LicenseDataScript = preload("res://scripts/data/license_data.gd")
 const OrderDataScript = preload("res://scripts/data/order_data.gd")
 const CompatibilityEngineScript = preload("res://scripts/systems/compatibility_engine.gd")
 const FacilitySimulationScript = preload("res://scripts/systems/facility_simulation.gd")
@@ -1495,6 +1496,7 @@ func _open_panel(panel_name: String) -> void:
 		"orders": panel_title.text = LocaleManager.text("contract_terminal")
 		"diagnostics": panel_title.text = LocaleManager.text("rack_telemetry")
 		"cabling": panel_title.text = LocaleManager.text("fabric_routing")
+		"licenses": panel_title.text = LocaleManager.text("licenses_title")
 		"client": panel_title.text = LocaleManager.text("client_title")
 		"settings": panel_title.text = LocaleManager.text("settings").to_upper()
 	player.controls_enabled = false
@@ -1506,6 +1508,7 @@ func _open_panel(panel_name: String) -> void:
 		"orders": _show_order()
 		"diagnostics": _show_diagnostics()
 		"cabling": _show_cabling()
+		"licenses": _show_licenses()
 		"client": _show_client_dialogue()
 		"settings": _show_settings()
 
@@ -1552,6 +1555,7 @@ func _show_shop() -> void:
 	money.text = LocaleManager.text("shop_available") % GameState.money
 	money.add_theme_color_override("font_color", Color(0.52, 0.72, 0.82))
 	panel_content.add_child(money)
+	_add_button(LocaleManager.text("shop_licenses"), _open_license_panel)
 	var filters: HBoxContainer = HBoxContainer.new()
 	filters.add_theme_constant_override("separation", 10)
 	panel_content.add_child(filters)
@@ -1666,11 +1670,72 @@ func _add_shop_component_card(component: ComponentDataScript, compact_layout: bo
 	stock.add_theme_font_size_override("font_size", 11)
 	stock.add_theme_color_override("font_color", Color(0.35, 0.75, 0.61))
 	details.add_child(stock)
+	var required_license: LicenseDataScript = LicenseManager.get_license_for_component(component.component_type)
+	var license_locked: bool = required_license != null and not GameState.owned_licenses.has(required_license.id)
+	if license_locked:
+		var license_hint: Label = Label.new()
+		license_hint.text = LocaleManager.text("license_requires") % required_license.display_name(LocaleManager.locale)
+		license_hint.add_theme_font_size_override("font_size", 11)
+		license_hint.add_theme_color_override("font_color", Color(0.9, 0.68, 0.35))
+		details.add_child(license_hint)
 	var button: Button = Button.new()
-	button.text = LocaleManager.text("shop_buy") % component.price
+	button.text = LocaleManager.text("license_required") if license_locked else LocaleManager.text("shop_buy") % component.price
 	button.custom_minimum_size = Vector2(0.0 if compact_layout else 146.0, 48.0 if compact_layout else 42.0)
-	button.pressed.connect(_purchase.bind(component.id))
+	if license_locked:
+		button.pressed.connect(_open_license_panel)
+	else:
+		button.pressed.connect(_purchase.bind(component.id))
 	row.add_child(button)
+
+func _open_license_panel() -> void:
+	call_deferred("_open_panel", "licenses")
+
+func _show_licenses() -> void:
+	_add_title(LocaleManager.text("licenses_title"))
+	for license: LicenseDataScript in LicenseManager.get_all_licenses():
+		var card: PanelContainer = PanelContainer.new()
+		card.add_theme_stylebox_override("panel", _style_box(Color(0.04, 0.067, 0.1), Color(0.1, 0.21, 0.29), 1, 9))
+		panel_content.add_child(card)
+		var content: VBoxContainer = VBoxContainer.new()
+		content.add_theme_constant_override("separation", 6)
+		card.add_child(content)
+		var title: Label = Label.new()
+		title.text = license.display_name(LocaleManager.locale)
+		title.add_theme_color_override("font_color", Color(0.84, 0.93, 0.98))
+		content.add_child(title)
+		var description: Label = Label.new()
+		description.text = license.description(LocaleManager.locale)
+		description.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		description.add_theme_color_override("font_color", Color(0.56, 0.73, 0.82))
+		content.add_child(description)
+		var requirement: Label = Label.new()
+		requirement.text = LocaleManager.text("license_requirements") % [
+			license.required_level, license.required_reputation
+		]
+		content.add_child(requirement)
+		var owned: bool = GameState.owned_licenses.has(license.id)
+		var purchase: Button = Button.new()
+		purchase.text = LocaleManager.text("license_owned") if owned else LocaleManager.text("license_buy") % license.price
+		purchase.disabled = owned or not LicenseManager.can_purchase(license.id)
+		if not owned and purchase.disabled:
+			purchase.tooltip_text = LocaleManager.text("license_locked")
+		purchase.pressed.connect(_purchase_license.bind(license.id))
+		content.add_child(purchase)
+	_add_button(LocaleManager.text("license_back_to_shop"), func() -> void:
+		_open_panel("shop")
+	)
+
+func _purchase_license(license_id: String) -> void:
+	var license: LicenseDataScript = LicenseManager.get_license(license_id)
+	if license == null:
+		push_error("Cannot show unknown license: " + license_id)
+		return
+	if not EconomyManager.purchase_license(license_id):
+		_set_status(LocaleManager.text("license_purchase_failed"))
+		call_deferred("_open_panel", "licenses")
+		return
+	_set_status(LocaleManager.text("license_purchased") % license.display_name(LocaleManager.locale))
+	call_deferred("_open_panel", "licenses")
 
 func _schedule_shop_filter(_query: String) -> void:
 	shop_visible_limit = 32

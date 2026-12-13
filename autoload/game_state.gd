@@ -7,6 +7,7 @@ var xp: int = 0
 var level: int = 1
 var reputation: int = 0
 var inventory: Dictionary = {}
+var owned_licenses: Array[String] = []
 var active_order_id: String = ""
 var contract_accepted: bool = false
 var contract_days_remaining: int = 0

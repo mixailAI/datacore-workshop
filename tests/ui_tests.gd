@@ -25,6 +25,11 @@ func _ready() -> void:
 	add_child(game)
 	await get_tree().process_frame
 	var original_cooling_mode: int = GameState.cooling_mode
+	var original_owned_licenses: Array[String] = GameState.owned_licenses.duplicate()
+	var original_license_balance: int = GameState.money
+	var original_license_level: int = GameState.level
+	var original_license_reputation: int = GameState.reputation
+	GameState.owned_licenses.clear()
 	LocaleManager.set_locale("en")
 	game.call("_refresh_hud")
 	assert((game.get("hud") as Label).text.begins_with("LV."), "HUD progression must follow the selected language")
@@ -184,6 +189,40 @@ func _ready() -> void:
 	game.call("_refresh_assembly_visuals")
 	game.call("_close_panel")
 	game.call("_open_panel", "shop")
+	var supplier_buttons: Array[Node] = game.get("panel_content").find_children("*", "Button", true, false)
+	var licenses_button: Button
+	for supplier_button: Node in supplier_buttons:
+		if (supplier_button as Button).text == LocaleManager.text("shop_licenses"):
+			licenses_button = supplier_button as Button
+			break
+	assert(licenses_button != null, "Supplier catalog must expose license management")
+	licenses_button.emit_signal("pressed")
+	await get_tree().process_frame
+	assert(game.get("active_panel") == "licenses", "License management must open from the supplier")
+	assert(game.get("panel_title").text == LocaleManager.text("licenses_title"))
+	assert(game.get("panel_content").find_children("*", "PanelContainer", true, false).size() == 3, "License catalog must show all three data-driven licenses")
+	var accelerator_license: Resource = LicenseManager.get_license("accelerator_integration")
+	assert(accelerator_license != null, "Accelerator license Resource must be available")
+	GameState.money = 20000
+	GameState.level = 3
+	GameState.reputation = 15
+	game.call("_open_panel", "licenses")
+	var license_buttons: Array[Node] = game.get("panel_content").find_children("*", "Button", true, false)
+	var accelerator_license_button: Button
+	for license_button: Node in license_buttons:
+		if (license_button as Button).text == LocaleManager.text("license_buy") % accelerator_license.price:
+			accelerator_license_button = license_button as Button
+			break
+	assert(accelerator_license_button != null and not accelerator_license_button.disabled, "Eligible license purchase must be enabled")
+	accelerator_license_button.emit_signal("pressed")
+	await get_tree().process_frame
+	assert(GameState.owned_licenses.has("accelerator_integration"), "Purchasing a license in the UI must persist the unlock in game state")
+	GameState.owned_licenses = original_owned_licenses
+	GameState.money = original_license_balance
+	GameState.level = original_license_level
+	GameState.reputation = original_license_reputation
+	game.call("_close_panel")
+	game.call("_open_panel", "shop")
 	assert(game.get("shop_results").get_child_count() == 32, "Large supplier catalog must create only the first page of item cards")
 	var more_button: Button = game.get("shop_more_button")
 	assert(more_button.visible, "Supplier must offer another page when the catalog has more results")
@@ -208,6 +247,16 @@ func _ready() -> void:
 	shop_search.clear()
 	game.call("_refresh_shop_results", "")
 	assert(game.get("shop_results").get_child_count() == 32, "Returning to all categories must restore the first supplier page")
+	shop_search.text = "accelerator_atlas96"
+	game.call("_refresh_shop_results", "")
+	var accelerator_buttons: Array[Node] = game.get("shop_results").find_children("*", "Button", true, false)
+	assert(accelerator_buttons.size() == 1 and (accelerator_buttons[0] as Button).text == LocaleManager.text("license_required"), "Unlicensed accelerators must link to the license catalog")
+	(accelerator_buttons[0] as Button).emit_signal("pressed")
+	await get_tree().process_frame
+	assert(game.get("active_panel") == "licenses", "Selecting a locked component must open license management")
+	game.call("_close_panel")
+	game.call("_open_panel", "shop")
+	GameState.owned_licenses = original_owned_licenses
 	game.call("_close_panel")
 	game.call("_open_panel", "client")
 	var english_dialogue: Label = game.get("panel_content").get_child(1)
