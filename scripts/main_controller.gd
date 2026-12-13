@@ -2333,8 +2333,13 @@ func _show_order() -> void:
 	var selected_index: int = 0
 	var contract_index: int = 0
 	for available_order: OrderDataScript in OrderManager.orders.values():
-		contracts.add_item("%s  /  %s" % [available_order.title, available_order.client_name])
+		var unlocked: bool = OrderManager.is_unlocked(available_order.id)
+		var contract_label: String = "%s  /  %s" % [available_order.title, available_order.client_name]
+		if not unlocked:
+			contract_label += "  /  " + (LocaleManager.text("order_locked") % OrderManager.required_level(available_order))
+		contracts.add_item(contract_label)
 		contracts.set_item_metadata(contract_index, available_order.id)
+		contracts.set_item_disabled(contract_index, not unlocked)
 		if available_order.id == GameState.active_order_id:
 			selected_index = contract_index
 		contract_index += 1
@@ -2395,9 +2400,16 @@ func _show_order() -> void:
 		end_day_button.pressed.connect(_end_workday)
 		panel_content.add_child(end_day_button)
 	else:
-		_add_button(LocaleManager.text("accept_contract") % order.title, func() -> void:
-			_accept_contract(order.id)
-		)
+		var accept_button: Button = Button.new()
+		accept_button.text = LocaleManager.text("accept_contract") % order.title
+		accept_button.disabled = not OrderManager.is_unlocked(order.id)
+		accept_button.custom_minimum_size.y = 42.0
+		accept_button.pressed.connect(_accept_contract.bind(order.id))
+		panel_content.add_child(accept_button)
+		if not OrderManager.is_unlocked(order.id):
+			var unlock_hint: Label = Label.new()
+			unlock_hint.text = LocaleManager.text("order_locked") % OrderManager.required_level(order)
+			panel_content.add_child(unlock_hint)
 	_add_button(LocaleManager.text("submit_server"), _submit_order)
 	var save_row: HBoxContainer = HBoxContainer.new()
 	panel_content.add_child(save_row)
@@ -2424,6 +2436,11 @@ func _select_contract(index: int, contracts: OptionButton) -> void:
 		_open_panel("orders")
 
 func _accept_contract(order_id: String) -> void:
+	if not OrderManager.is_unlocked(order_id):
+		var locked_order: OrderDataScript = OrderManager.get_order(order_id)
+		if locked_order != null:
+			_set_status(LocaleManager.text("order_locked") % OrderManager.required_level(locked_order))
+		return
 	if not OrderManager.accept_order(order_id):
 		_set_status(LocaleManager.text("contract_accept_failed"))
 		return
@@ -2537,7 +2554,9 @@ func _refresh_assembly_visuals() -> void:
 
 func _refresh_hud() -> void:
 	if hud != null:
-		hud.text = "LV.%s  /  REP %s" % [GameState.level, GameState.reputation]
+		hud.text = "LV.%s  /  XP %s/500  /  REP %s" % [
+			GameState.level, GameState.xp % 500, GameState.reputation
+		]
 		balance_label.text = "%s CR" % GameState.money
 		inventory_label.text = "PARTS %s" % _inventory_count()
 

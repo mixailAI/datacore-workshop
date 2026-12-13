@@ -24,6 +24,7 @@ func _ready() -> void:
 	var original_workdays_elapsed: int = GameState.workdays_elapsed
 	var original_lifetime_costs: int = GameState.lifetime_operating_costs
 	var original_last_expense: int = GameState.last_daily_expense
+	var original_level: int = GameState.level
 	GameState.contract_accepted = false
 	GameState.contract_days_remaining = 0
 	GameState.contract_budget_spent = 0
@@ -42,7 +43,18 @@ func _ready() -> void:
 	GameState.contract_accepted = false
 	GameState.contract_days_remaining = 0
 	GameState.contract_budget_spent = 0
+	GameState.level = 1
 	assert(OrderManager.select_order("edge_media_001"), "UI contract test must select a known contract")
+	game.call("_open_panel", "orders")
+	var contract_selectors: Array[Node] = game.get("panel_content").find_children("*", "OptionButton", true, false)
+	assert(contract_selectors.size() == 1, "Order terminal must display its contract selector")
+	var ai_contract_index: int = -1
+	for index: int in range((contract_selectors[0] as OptionButton).item_count):
+		if str((contract_selectors[0] as OptionButton).get_item_metadata(index)) == "ai_inference_002":
+			ai_contract_index = index
+			break
+	assert(ai_contract_index >= 0 and (contract_selectors[0] as OptionButton).is_item_disabled(ai_contract_index), "Advanced work order must appear locked before its level requirement")
+	game.call("_close_panel")
 	var available_order: OrderDataScript = OrderManager.get_order(GameState.active_order_id)
 	game.call("_accept_contract", available_order.id)
 	assert(GameState.contract_accepted, "Accepting a contract from the terminal must activate it")
@@ -59,6 +71,7 @@ func _ready() -> void:
 	GameState.workdays_elapsed = original_workdays_elapsed
 	GameState.lifetime_operating_costs = original_lifetime_costs
 	GameState.last_daily_expense = original_last_expense
+	GameState.level = original_level
 	game.call("_refresh_client_nameplate")
 	game.call("_open_panel", "settings")
 	assert(game.get("active_panel") == "settings")

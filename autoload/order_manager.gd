@@ -56,8 +56,17 @@ func _load_order(resource_path: String) -> void:
 func get_order(order_id: String) -> OrderDataScript:
 	return orders.get(order_id) as OrderDataScript
 
+func required_level(order: OrderDataScript) -> int:
+	if order == null:
+		return 2147483647
+	return 1 + maxi(0, order.difficulty - 1) * 2
+
+func is_unlocked(order_id: String) -> bool:
+	var order: OrderDataScript = get_order(order_id)
+	return order != null and GameState.level >= required_level(order)
+
 func select_order(order_id: String) -> bool:
-	if not orders.has(order_id):
+	if not is_unlocked(order_id):
 		return false
 	if GameState.contract_accepted and GameState.active_order_id != order_id:
 		return false
@@ -67,7 +76,7 @@ func select_order(order_id: String) -> bool:
 
 func accept_order(order_id: String) -> bool:
 	var order: OrderDataScript = get_order(order_id)
-	if order == null or GameState.contract_accepted:
+	if order == null or GameState.contract_accepted or not is_unlocked(order_id):
 		return false
 	GameState.active_order_id = order_id
 	GameState.contract_accepted = true

@@ -102,6 +102,13 @@ func _ready() -> void:
 	}
 	ai_build.thermal_paste_applied = true
 	ai_build.fasteners_installed = 8
+	var original_level_for_progression: int = GameState.level
+	GameState.level = 1
+	assert(OrderManager.required_level(OrderManager.get_order("ai_inference_002")) == 5, "Difficulty 3 work orders must have a clear level requirement")
+	assert(not OrderManager.is_unlocked("ai_inference_002"), "Advanced work orders must be locked below their level requirement")
+	assert(not OrderManager.accept_order("ai_inference_002"), "Locked work orders must not be accepted")
+	GameState.level = 5
+	assert(OrderManager.is_unlocked("ai_inference_002"), "Advanced work orders must unlock at their required level")
 	OrderManager.select_order("ai_inference_002")
 	var ai_result: Dictionary = OrderManager.evaluate(ai_build)
 	assert(ai_result["success"], "Next-generation AI build must meet the advanced contract: %s" % [ai_result["reason"]])
@@ -236,6 +243,7 @@ func _ready() -> void:
 	GameState.contract_accepted = original_contract_state["accepted"]
 	GameState.contract_days_remaining = original_contract_state["days"]
 	GameState.contract_budget_spent = original_contract_state["spent"]
+	GameState.level = original_level_for_progression
 
 	GameState.rack_servers.clear()
 	GameState.rack_used_u = 0
