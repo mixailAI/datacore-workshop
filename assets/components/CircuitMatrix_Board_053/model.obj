@@ -1,4 +1,4 @@
-# Static mesh using a shared component-type material atlas.
+# Static mesh using shared component-type PBR material atlases.
 mtllib material.mtl
 o CircuitMatrix_Board_053
 v -0.29000 -0.01750 -0.24000

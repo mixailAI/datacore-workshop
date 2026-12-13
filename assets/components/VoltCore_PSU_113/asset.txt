@@ -1,4 +1,4 @@
 Component ID: VoltCore_PSU_113
 Source resource: VoltCore_PSU_113.tres
 Mesh format: static OBJ
-Texture: shared baked albedo atlas for component type 6
+Textures: shared baked albedo, normal and roughness atlases for component type 6

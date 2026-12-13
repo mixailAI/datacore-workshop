@@ -5,3 +5,5 @@ Ks 0.42 0.46 0.50
 Ns 90.0
 illum 2
 map_Kd ../../shared/component_type_2.png
+map_Bump -bm 0.28 ../../shared/component_type_2_normal.png
+map_Ns ../../shared/component_type_2_roughness.png

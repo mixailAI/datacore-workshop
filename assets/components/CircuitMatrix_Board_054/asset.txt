@@ -1,4 +1,4 @@
 Component ID: CircuitMatrix_Board_054
 Source resource: CircuitMatrix_Board_054.tres
 Mesh format: static OBJ
-Texture: shared baked albedo atlas for component type 1
+Textures: shared baked albedo, normal and roughness atlases for component type 1

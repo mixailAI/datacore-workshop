@@ -392,7 +392,12 @@ func _ready() -> void:
 		var standard_material: Material = standard_mesh.mesh.surface_get_material(0)
 		assert(
 			standard_material is StandardMaterial3D and (standard_material as StandardMaterial3D).albedo_texture != null,
-			"Imported model material must resolve its shared component-type texture"
+			"Imported model material must resolve its shared component-type color texture"
+		)
+		assert(
+			(standard_material as StandardMaterial3D).normal_texture != null and
+			(standard_material as StandardMaterial3D).roughness_texture != null,
+			"Imported model material must retain shared normal and roughness detail"
 		)
 		standard_model.queue_free()
 		var accelerator_vertex_count: int = _mesh_vertex_count(model)

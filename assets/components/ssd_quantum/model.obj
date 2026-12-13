@@ -1,4 +1,4 @@
-# Static mesh using a shared component-type material atlas.
+# Static mesh using shared component-type PBR material atlases.
 mtllib material.mtl
 o ssd_quantum
 v -0.23040 -0.01250 -0.05250

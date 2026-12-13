@@ -1,4 +1,4 @@
 Component ID: Apex_Chassis_033
 Source resource: Apex_Chassis_033.tres
 Mesh format: static OBJ
-Texture: shared baked albedo atlas for component type 7
+Textures: shared baked albedo, normal and roughness atlases for component type 7

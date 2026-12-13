@@ -1,4 +1,4 @@
 Component ID: Nova_Accelerator_014
 Source resource: Nova_Accelerator_014.tres
 Mesh format: static OBJ
-Texture: shared baked albedo atlas for component type 4
+Textures: shared baked albedo, normal and roughness atlases for component type 4

@@ -1,4 +1,4 @@
-# Static mesh using a shared component-type material atlas.
+# Static mesh using shared component-type PBR material atlases.
 mtllib material.mtl
 o LinkTrace_Cable_036
 v -0.45100 0.07000 0.00000

@@ -1,4 +1,4 @@
 Component ID: LinkTrace_Cable_114
 Source resource: LinkTrace_Cable_114.tres
 Mesh format: static OBJ
-Texture: shared baked albedo atlas for component type 10
+Textures: shared baked albedo, normal and roughness atlases for component type 10

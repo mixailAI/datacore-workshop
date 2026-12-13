@@ -1,4 +1,4 @@
 Component ID: cpu_helios
 Source resource: helios_8.tres
 Mesh format: static OBJ
-Texture: shared baked albedo atlas for component type 0
+Textures: shared baked albedo, normal and roughness atlases for component type 0

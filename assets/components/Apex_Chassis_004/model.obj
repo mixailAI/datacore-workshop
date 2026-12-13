@@ -1,4 +1,4 @@
-# Static mesh using a shared component-type material atlas.
+# Static mesh using shared component-type PBR material atlases.
 mtllib material.mtl
 o Apex_Chassis_004
 v -0.38950 -0.14000 -0.31000

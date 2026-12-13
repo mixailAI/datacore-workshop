@@ -1,4 +1,4 @@
-# Static mesh using a shared component-type material atlas.
+# Static mesh using shared component-type PBR material atlases.
 mtllib material.mtl
 o ThermaFlow_Cooler_065
 v -0.16200 -0.06000 -0.15000

@@ -143,7 +143,7 @@ class Obj:
 
     def write(self, path: Path, object_name: str) -> None:
         with path.open("w", encoding="ascii") as output:
-            output.write("# Static mesh using a shared component-type material atlas.\n")
+            output.write("# Static mesh using shared component-type PBR material atlases.\n")
             output.write("mtllib material.mtl\no " + object_name + "\n")
             for v in self.vertices:
                 output.write("v %.5f %.5f %.5f\n" % v)
@@ -284,6 +284,8 @@ def write_mtl(path: Path, component_id: str, kind: int) -> None:
         + "Ns 90.0\n"
         + "illum 2\n"
         + f"map_Kd ../../shared/component_type_{kind}.png\n"
+        + f"map_Bump -bm 0.28 ../../shared/component_type_{kind}_normal.png\n"
+        + f"map_Ns ../../shared/component_type_{kind}_roughness.png\n"
     )
     path.write_text(text, encoding="ascii")
 
@@ -295,11 +297,13 @@ def main() -> None:
     SHARED_ASSET_ROOT.mkdir(parents=True, exist_ok=True)
     component_types = sorted({kind for _, _, kind in components})
     for kind in component_types:
-        write_texture(
-            SHARED_ASSET_ROOT / f"component_type_{kind}.png",
-            f"shared-component-type-{kind}",
-            kind,
-        )
+        for map_kind, suffix in (("albedo", ""), ("normal", "_normal"), ("roughness", "_roughness")):
+            write_texture(
+                SHARED_ASSET_ROOT / f"component_type_{kind}{suffix}.png",
+                f"shared-component-type-{kind}-{map_kind}",
+                kind,
+                map_kind,
+            )
     generated_count = 0
     for component_id, display_name, kind in components:
         if component_id in INDIVIDUALLY_AUTHORED_IDS:
@@ -317,7 +321,7 @@ def main() -> None:
             f"Component ID: {component_id}\n"
             f"Source resource: {display_name}.tres\n"
             f"Mesh format: static OBJ\n"
-            f"Texture: shared baked albedo atlas for component type {kind}\n",
+            f"Textures: shared baked albedo, normal and roughness atlases for component type {kind}\n",
             encoding="utf-8",
         )
         generated_count += 1

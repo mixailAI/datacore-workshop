@@ -1,4 +1,4 @@
-# Static mesh using a shared component-type material atlas.
+# Static mesh using shared component-type PBR material atlases.
 mtllib material.mtl
 o Nova_Accelerator_104
 v -0.32980 -0.07000 -0.11000

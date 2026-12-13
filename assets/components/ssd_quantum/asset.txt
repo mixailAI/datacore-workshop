@@ -1,4 +1,4 @@
 Component ID: ssd_quantum
 Source resource: quantum_ssd.tres
 Mesh format: static OBJ
-Texture: shared baked albedo atlas for component type 3
+Textures: shared baked albedo, normal and roughness atlases for component type 3
