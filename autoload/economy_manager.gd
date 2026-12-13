@@ -31,13 +31,18 @@ func purchase(component_id: String) -> bool:
 
 func estimate_daily_operating_cost() -> Dictionary:
 	var rack_power_watts: int = FacilitySimulationScript.rack_power_watts(GameState.rack_servers)
-	var energy_kwh: float = float(rack_power_watts) * 24.0 / 1000.0
+	var cooling_power_watts: int = FacilitySimulationScript.cooling_power_watts(GameState.cooling_mode)
+	var facility_power_watts: int = rack_power_watts + cooling_power_watts
+	var energy_kwh: float = float(facility_power_watts) * 24.0 / 1000.0
 	var electricity_cost: int = ceili(energy_kwh * ELECTRICITY_RATE_CR_PER_KWH)
 	return {
 		"rent": DAILY_RENT_CR,
 		"electricity": electricity_cost,
 		"total": DAILY_RENT_CR + electricity_cost,
-		"energy_kwh": energy_kwh
+		"energy_kwh": energy_kwh,
+		"rack_power_watts": rack_power_watts,
+		"cooling_power_watts": cooling_power_watts,
+		"facility_power_watts": facility_power_watts
 	}
 
 func settle_daily_operating_cost() -> Dictionary:

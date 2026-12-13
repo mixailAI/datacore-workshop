@@ -14,6 +14,7 @@ var contract_budget_spent: int = 0
 var workdays_elapsed: int = 0
 var lifetime_operating_costs: int = 0
 var last_daily_expense: int = 0
+var cooling_mode: int = 1
 var server_build: ServerBuildScript = ServerBuildScript.new()
 var rack_capacity_u: int = 24
 var rack_used_u: int = 0

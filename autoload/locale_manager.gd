@@ -131,6 +131,7 @@ const STRINGS: Dictionary = {
 	"diagnostics_handoff_required": ["Сначала запустите успешную диагностику.", "Run diagnostics successfully before handoff."],
 	"diagnostics_report_title": ["Отчёт диагностики", "Diagnostics report"],
 	"diagnostics_report": ["POST   %s\n\nТемпература   %s °C\nПотребление   %s W\nBenchmark   %s", "POST   %s\n\nTemperature   %s °C\nPower draw   %s W\nBenchmark   %s"],
+	"diagnostics_cooling": ["\nОхлаждение   %s  /  %s W  /  +%s °C airflow", "\nCooling   %s  /  %s W  /  +%s °C airflow"],
 	"diagnostics_details": ["\nВентиляторы   %s об/мин\nУзлы стойки   %s / 12\nЮниты   %s / %s\nМощность стойки   %s / %s W\nЛиния питания   %s\nFabric   %s (%s Мбит/с)", "\nFans   %s RPM\nRack nodes   %s / 12\nRack units   %s / %s\nRack power   %s / %s W\nPower link   %s\nFabric   %s (%s Mbps)"],
 	"diagnostics_issues": ["\n\nПРОБЛЕМЫ\n— ", "\n\nISSUES\n— "],
 	"diagnostics_passed": ["\n\nВсе проверки пройдены. Сервер готов к сдаче.", "\n\nAll checks passed. Server is ready for handoff."],
@@ -227,6 +228,7 @@ const STRINGS: Dictionary = {
 	"contract_accept_failed": ["Не удалось принять контракт.", "Could not accept this contract."],
 	"contract_budget_exceeded": ["Покупка превышает бюджет активного контракта.", "Purchase exceeds the active contract budget."],
 	"finance_summary": ["Дней: %s  /  Расходы всего: %s CR  /  Следующий счёт: ~%s CR", "Days worked: %s  /  Total expenses: %s CR  /  Next bill: ~%s CR"],
+	"facility_cooling_summary": ["Охлаждение: %s  /  Потребление: %s W  /  Электричество в день: %s CR", "Cooling: %s  /  Draw: %s W  /  Daily electricity: %s CR"],
 	"finance_receipt": ["Счёт за день: %s CR (аренда %s + электричество %s)", "Daily bill: %s CR (rent %s + electricity %s)"],
 	"workday_insufficient_funds": ["Нужно %s CR на аренду и электричество. День и срок заказа не продвинуты.", "Need %s CR for rent and electricity. The day and contract deadline did not advance."],
 	"req_cpu": ["CPU оценка %s+   /   RAM %s ГБ+   /   Диск %s ГБ+   /   Сеть %s Мбит/с+", "CPU score %s+   /   RAM %s GB+   /   Disk %s GB+   /   Network %s Mbps+"],
@@ -235,6 +237,12 @@ const STRINGS: Dictionary = {
 	"contract_details": ["%s\nКлиент: %s\n\n%s\n\n%s\nЛимит питания %s Вт   /   Бюджет %s CR\nНаграда %s CR   /   XP %s   /   Репутация +%s   /   Срок %s дн.", "%s\nClient: %s\n\n%s\n\n%s\nPower cap %s W   /   Budget %s CR\nReward %s CR   /   XP %s   /   Reputation +%s   /   Due in %s days"],
 	"diagnostics_title": ["СТОЙКА / диагностика", "RACK / diagnostics"],
 	"diagnostics_explain": ["Установи сервер на рабочем столе и запусти POST и нагрузочный тест. После успешной проверки можно сдавать заказ в терминале.", "Place a server on the workbench and run POST and stress tests. Submit the order after it passes."],
+	"cooling_mode_eco": ["ЭКОНОМ", "ECO"],
+	"cooling_mode_balanced": ["ШТАТНЫЙ", "BALANCED"],
+	"cooling_mode_boost": ["УСИЛЕННЫЙ", "BOOST"],
+	"cooling_status": ["Охлаждение: %s  /  Поток воздуха: +%s °C  /  Потребление: %s W", "Cooling: %s  /  Airflow: +%s °C  /  Draw: %s W"],
+	"cooling_cycle": ["ИЗМЕНИТЬ ОХЛАЖДЕНИЕ", "CHANGE COOLING"],
+	"cooling_changed": ["Режим охлаждения: %s", "Cooling profile: %s"],
 	"start_diagnostics": ["ЗАПУСТИТЬ ДИАГНОСТИКУ", "RUN DIAGNOSTICS"],
 	"diag_no_build": ["Сборка сервера не задана.", "No server build was provided."],
 	"diag_database_unavailable": ["Каталог компонентов недоступен.", "Component database is unavailable."],
@@ -333,6 +341,15 @@ func diagnostic_error(message: String) -> String:
 	if message == "Thermal limit exceeded":
 		return text("diag_thermal_limit_short")
 	return message
+
+func cooling_mode_label(mode: int) -> String:
+	match mode:
+		0: return text("cooling_mode_eco")
+		1: return text("cooling_mode_balanced")
+		2: return text("cooling_mode_boost")
+		_:
+			push_error("Unsupported cooling mode: %s" % mode)
+			return ""
 
 func set_locale(value: String) -> bool:
 	if value not in LOCALES:

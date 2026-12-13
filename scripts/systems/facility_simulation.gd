@@ -6,6 +6,9 @@ const CompatibilityEngineScript = preload("res://scripts/systems/compatibility_e
 
 const RACK_POWER_CAPACITY_WATTS: int = 18000
 const ROOM_AMBIENT_TEMPERATURE_C: float = 24.0
+const COOLING_MODE_ECO: int = 0
+const COOLING_MODE_BALANCED: int = 1
+const COOLING_MODE_BOOST: int = 2
 
 static func rack_power_watts(rack_servers: Array[Dictionary]) -> int:
 	var total_power: int = 0
@@ -17,7 +20,8 @@ static func estimate_temperature(
 	build: ServerBuildScript,
 	database: Node,
 	rack_power: int,
-	airflow_bonus_c: float = 0.0
+	airflow_bonus_c: float = 0.0,
+	cooling_bonus_c: float = 0.0
 ) -> float:
 	if build == null or database == null or not database.has_method("get_component"):
 		return 110.0
@@ -31,7 +35,7 @@ static func estimate_temperature(
 	var rack_heat: float = float(maxi(0, rack_power)) / 2000.0
 	return maxf(
 		ROOM_AMBIENT_TEMPERATURE_C,
-		ROOM_AMBIENT_TEMPERATURE_C + cpu_heat + accelerator_heat + rack_heat - airflow_bonus_c
+		ROOM_AMBIENT_TEMPERATURE_C + cpu_heat + accelerator_heat + rack_heat - airflow_bonus_c - cooling_bonus_c
 	)
 
 static func estimate_airflow_bonus(room_layout: String) -> float:
@@ -39,6 +43,24 @@ static func estimate_airflow_bonus(room_layout: String) -> float:
 		"operations_hall": return 4.0
 		"clean_lab": return 2.0
 		_: return 0.0
+
+static func cooling_airflow_bonus(cooling_mode: int) -> float:
+	match cooling_mode:
+		COOLING_MODE_ECO: return 0.0
+		COOLING_MODE_BALANCED: return 3.0
+		COOLING_MODE_BOOST: return 7.0
+		_:
+			push_error("Unsupported cooling mode: %s" % cooling_mode)
+			return 0.0
+
+static func cooling_power_watts(cooling_mode: int) -> int:
+	match cooling_mode:
+		COOLING_MODE_ECO: return 0
+		COOLING_MODE_BALANCED: return 250
+		COOLING_MODE_BOOST: return 800
+		_:
+			push_error("Unsupported cooling mode: %s" % cooling_mode)
+			return 0
 
 static func estimate_total_power(build: ServerBuildScript, database: Node, rack_servers: Array[Dictionary]) -> int:
 	var rack_power: int = rack_power_watts(rack_servers)

@@ -2076,8 +2076,12 @@ func _run_test() -> void:
 		GameState.server_build,
 		ComponentDatabase,
 		rack_power,
-		FacilitySimulationScript.estimate_airflow_bonus(LocaleManager.room_layout)
+		FacilitySimulationScript.estimate_airflow_bonus(LocaleManager.room_layout),
+		FacilitySimulationScript.cooling_airflow_bonus(GameState.cooling_mode)
 	))
+	result["cooling_mode"] = GameState.cooling_mode
+	result["cooling_power_watts"] = FacilitySimulationScript.cooling_power_watts(GameState.cooling_mode)
+	result["cooling_airflow_bonus_c"] = FacilitySimulationScript.cooling_airflow_bonus(GameState.cooling_mode)
 	result["performance"] = 0
 	var cpu: ComponentDataScript = ComponentDatabase.get_component(GameState.server_build.get_part_id("cpu"))
 	if cpu != null:
@@ -2137,6 +2141,12 @@ func _show_diagnostics_result(result: Dictionary) -> void:
 			LocaleManager.text("power_ok") if result.get("power_link", false) else LocaleManager.text("power_missing"),
 			LocaleManager.text("power_ok") if result.get("network_link", false) else LocaleManager.text("power_missing"),
 			result.get("network_capacity_mbps", 0)
+		]
+	if result.has("cooling_mode"):
+		text.text += LocaleManager.text("diagnostics_cooling") % [
+			LocaleManager.cooling_mode_label(int(result["cooling_mode"])),
+			result.get("cooling_power_watts", 0),
+			result.get("cooling_airflow_bonus_c", 0)
 		]
 	text.add_theme_font_size_override("font_size", 16)
 	text.add_theme_color_override("font_color", Color(0.78, 0.89, 0.95))
@@ -2257,8 +2267,24 @@ func _show_diagnostics() -> void:
 	explanation.text = LocaleManager.text("diagnostics_explain")
 	explanation.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	panel_content.add_child(explanation)
+	var cooling_label: Label = Label.new()
+	cooling_label.text = LocaleManager.text("cooling_status") % [
+		LocaleManager.cooling_mode_label(GameState.cooling_mode),
+		FacilitySimulationScript.cooling_airflow_bonus(GameState.cooling_mode),
+		FacilitySimulationScript.cooling_power_watts(GameState.cooling_mode)
+	]
+	cooling_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	cooling_label.add_theme_color_override("font_color", Color(0.55, 0.83, 0.96))
+	panel_content.add_child(cooling_label)
+	_add_button(LocaleManager.text("cooling_cycle"), _cycle_cooling_mode)
 	_add_button(LocaleManager.text("start_diagnostics"), _run_test)
 	_add_button(LocaleManager.text("close"), _close_panel)
+
+func _cycle_cooling_mode() -> void:
+	GameState.cooling_mode = (GameState.cooling_mode + 1) % 3
+	diagnostics_passed = false
+	_set_status(LocaleManager.text("cooling_changed") % LocaleManager.cooling_mode_label(GameState.cooling_mode))
+	_open_panel("diagnostics")
 
 func _show_client_dialogue() -> void:
 	_add_title(LocaleManager.text("client_title"))
@@ -2397,6 +2423,15 @@ func _show_order() -> void:
 	finance_summary.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	finance_summary.add_theme_color_override("font_color", Color(0.48, 0.72, 0.82))
 	panel_content.add_child(finance_summary)
+	var cooling_summary: Label = Label.new()
+	cooling_summary.text = LocaleManager.text("facility_cooling_summary") % [
+		LocaleManager.cooling_mode_label(GameState.cooling_mode),
+		daily_costs["cooling_power_watts"],
+		daily_costs["electricity"]
+	]
+	cooling_summary.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	cooling_summary.add_theme_color_override("font_color", Color(0.48, 0.72, 0.82))
+	panel_content.add_child(cooling_summary)
 	if GameState.contract_accepted:
 		var contract_progress: Label = Label.new()
 		contract_progress.text = LocaleManager.text("contract_progress") % [
@@ -2428,16 +2463,16 @@ func _show_order() -> void:
 	var save_row: HBoxContainer = HBoxContainer.new()
 	panel_content.add_child(save_row)
 	var save_button: Button = Button.new()
-	save_button.text = "Сохранить"
+	save_button.text = LocaleManager.text("save_button")
 	save_button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	save_button.pressed.connect(_save_game)
 	save_row.add_child(save_button)
 	var load_button: Button = Button.new()
-	load_button.text = "Загрузить"
+	load_button.text = LocaleManager.text("load_button")
 	load_button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	load_button.pressed.connect(_load_game)
 	save_row.add_child(load_button)
-	_add_button("Закрыть", _close_panel)
+	_add_button(LocaleManager.text("close"), _close_panel)
 
 func _select_contract(index: int, contracts: OptionButton) -> void:
 	if GameState.contract_accepted:

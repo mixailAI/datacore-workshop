@@ -24,10 +24,17 @@ func _ready() -> void:
 	var game: Node3D = load("res://scenes/main.tscn").instantiate()
 	add_child(game)
 	await get_tree().process_frame
+	var original_cooling_mode: int = GameState.cooling_mode
 	LocaleManager.set_locale("en")
 	game.call("_refresh_hud")
 	assert((game.get("hud") as Label).text.begins_with("LV."), "HUD progression must follow the selected language")
 	assert((game.get("inventory_label") as Label).text.begins_with("PARTS "), "HUD inventory label must be localized")
+	game.set("diagnostics_passed", true)
+	game.call("_open_panel", "diagnostics")
+	game.call("_cycle_cooling_mode")
+	assert(GameState.cooling_mode == (original_cooling_mode + 1) % 3, "Cooling control must cycle through its three operating modes")
+	assert(not game.get("diagnostics_passed"), "Changing cooling must invalidate a previous diagnostic pass")
+	GameState.cooling_mode = original_cooling_mode
 	game.call("_open_panel", "diagnostics")
 	game.call("_show_diagnostics_result", {
 		"post": false,
@@ -167,6 +174,7 @@ func _ready() -> void:
 	assert(game.find_child("RackServer_0", true, false) == null, "Restored rack visuals must be removed when rack state is empty")
 	GameState.rack_servers = original_rack_servers
 	GameState.rack_used_u = original_rack_used_u
+	GameState.cooling_mode = original_cooling_mode
 	game.call("_sync_rack_visuals")
 	game.call("_refresh_assembly_visuals")
 	game.call("_close_panel")
