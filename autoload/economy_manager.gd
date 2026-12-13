@@ -1,6 +1,9 @@
 extends Node
 
 const ComponentDataScript = preload("res://scripts/data/component_data.gd")
+const FacilitySimulationScript = preload("res://scripts/systems/facility_simulation.gd")
+const DAILY_RENT_CR: int = 90
+const ELECTRICITY_RATE_CR_PER_KWH: float = 0.20
 
 func purchase(component_id: String) -> bool:
 	var component: ComponentDataScript = ComponentDatabase.get_component(component_id)
@@ -25,3 +28,38 @@ func purchase(component_id: String) -> bool:
 	GameState.money -= component.price
 	EventBus.component_purchased.emit(component_id)
 	return true
+
+func estimate_daily_operating_cost() -> Dictionary:
+	var rack_power_watts: int = FacilitySimulationScript.rack_power_watts(GameState.rack_servers)
+	var energy_kwh: float = float(rack_power_watts) * 24.0 / 1000.0
+	var electricity_cost: int = ceili(energy_kwh * ELECTRICITY_RATE_CR_PER_KWH)
+	return {
+		"rent": DAILY_RENT_CR,
+		"electricity": electricity_cost,
+		"total": DAILY_RENT_CR + electricity_cost,
+		"energy_kwh": energy_kwh
+	}
+
+func settle_daily_operating_cost() -> Dictionary:
+	var costs: Dictionary = estimate_daily_operating_cost()
+	var total: int = int(costs["total"])
+	if GameState.money < total:
+		return {
+			"success": false,
+			"reason": "Insufficient funds for daily rent and electricity",
+			"rent": costs["rent"],
+			"electricity": costs["electricity"],
+			"total": total
+		}
+	GameState.money -= total
+	GameState.lifetime_operating_costs += total
+	GameState.last_daily_expense = total
+	GameState.workdays_elapsed += 1
+	EventBus.finance_changed.emit()
+	return {
+		"success": true,
+		"rent": costs["rent"],
+		"electricity": costs["electricity"],
+		"total": total,
+		"energy_kwh": costs["energy_kwh"]
+	}

@@ -9,6 +9,7 @@ signal order_selected(order_id: String)
 signal order_accepted(order_id: String)
 signal order_completed(reward: int)
 signal order_expired(order_id: String)
+signal finance_changed
 signal build_changed
 signal diagnostics_started
 signal diagnostics_finished(result: Dictionary)

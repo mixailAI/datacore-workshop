@@ -21,6 +21,9 @@ func _ready() -> void:
 	var original_contract_days: int = GameState.contract_days_remaining
 	var original_contract_spent: int = GameState.contract_budget_spent
 	var original_reputation: int = GameState.reputation
+	var original_workdays_elapsed: int = GameState.workdays_elapsed
+	var original_lifetime_costs: int = GameState.lifetime_operating_costs
+	var original_last_expense: int = GameState.last_daily_expense
 	GameState.contract_accepted = false
 	GameState.contract_days_remaining = 0
 	GameState.contract_budget_spent = 0
@@ -52,6 +55,10 @@ func _ready() -> void:
 	GameState.contract_days_remaining = original_contract_days
 	GameState.contract_budget_spent = original_contract_spent
 	GameState.reputation = original_reputation
+	GameState.money = original_money
+	GameState.workdays_elapsed = original_workdays_elapsed
+	GameState.lifetime_operating_costs = original_lifetime_costs
+	GameState.last_daily_expense = original_last_expense
 	game.call("_refresh_client_nameplate")
 	game.call("_open_panel", "settings")
 	assert(game.get("active_panel") == "settings")

@@ -158,7 +158,11 @@ func _ready() -> void:
 		"accepted": GameState.contract_accepted,
 		"days": GameState.contract_days_remaining,
 		"spent": GameState.contract_budget_spent,
-		"reputation": GameState.reputation
+		"reputation": GameState.reputation,
+		"money": GameState.money,
+		"workdays": GameState.workdays_elapsed,
+		"lifetime_expenses": GameState.lifetime_operating_costs,
+		"last_expense": GameState.last_daily_expense
 	}
 	GameState.active_order_id = ""
 	GameState.contract_accepted = false
@@ -180,8 +184,20 @@ func _ready() -> void:
 	GameState.money = saved_money
 	GameState.inventory = saved_inventory
 	GameState.contract_budget_spent = 500
+	var daily_cost_estimate: Dictionary = EconomyManager.estimate_daily_operating_cost()
+	var money_before_workday: int = GameState.money
+	var workdays_before: int = GameState.workdays_elapsed
 	var workday_result: Dictionary = OrderManager.advance_workday()
 	assert(workday_result["success"] and not workday_result["expired"], "Ending a workday must advance an unexpired contract")
+	assert(GameState.money == money_before_workday - int(daily_cost_estimate["total"]), "Ending a workday must collect rent and electricity")
+	assert(GameState.workdays_elapsed == workdays_before + 1, "Paid workdays must be recorded")
+	var days_before_unpaid_workday: int = GameState.contract_days_remaining
+	var money_before_unpaid_workday: int = GameState.money
+	GameState.money = 0
+	var unpaid_workday_result: Dictionary = OrderManager.advance_workday()
+	assert(not unpaid_workday_result["success"], "A workday must not advance when operating expenses cannot be paid")
+	assert(GameState.contract_days_remaining == days_before_unpaid_workday, "Unpaid operating expenses must not consume contract time")
+	GameState.money = money_before_unpaid_workday
 	GameState.contract_days_remaining = 1
 	var expiry_result: Dictionary = OrderManager.advance_workday()
 	assert(expiry_result["success"] and expiry_result["expired"], "Contract must expire when its final day ends")
@@ -192,6 +208,10 @@ func _ready() -> void:
 	GameState.contract_days_remaining = original_contract_state["days"]
 	GameState.contract_budget_spent = original_contract_state["spent"]
 	GameState.reputation = original_contract_state["reputation"]
+	GameState.money = original_contract_state["money"]
+	GameState.workdays_elapsed = original_contract_state["workdays"]
+	GameState.lifetime_operating_costs = original_contract_state["lifetime_expenses"]
+	GameState.last_daily_expense = original_contract_state["last_expense"]
 	var saved_build_before_completion: ServerBuildScript = GameState.server_build.duplicate(true) as ServerBuildScript
 	var saved_money_before_completion: int = GameState.money
 	var saved_xp_before_completion: int = GameState.xp
@@ -237,9 +257,10 @@ func _ready() -> void:
 	assert(not EconomyManager.purchase("cpu_helios"), "Purchase must fail with insufficient funds")
 	assert(GameState.money == 0, "Failed purchase must not change balance")
 	var valid_save: Dictionary = {
-		"version": 2, "money": 0, "xp": 0, "level": 1, "reputation": 0,
+		"version": 3, "money": 0, "xp": 0, "level": 1, "reputation": 0,
 		"inventory": {}, "active_order_id": "", "contract_accepted": false,
 		"contract_days_remaining": 0, "contract_budget_spent": 0, "server_build": {},
+		"workdays_elapsed": 0, "lifetime_operating_costs": 0, "last_daily_expense": 0,
 		"thermal_paste_applied": false, "fasteners_installed": 0, "assembly_steps": [],
 		"thermal_paste": 0, "game_mode": int(GameState.game_mode), "sandbox_mode": false,
 		"cable_inventory": {}, "cable_connections": [], "rack_used_u": 0, "rack_servers": []
@@ -262,6 +283,13 @@ func _ready() -> void:
 	migrated_save = SaveManager._migrate_save(legacy_save)
 	assert(migrated_save["contract_accepted"] and migrated_save["contract_days_remaining"] == OrderManager.get_order("edge_media_001").deadline_days, "Legacy active work orders must migrate with their original deadline")
 	assert(SaveManager._validate_save(migrated_save).is_empty(), "Migrated active work orders must remain valid")
+	var version_two_save: Dictionary = valid_save.duplicate(true)
+	version_two_save["version"] = 2
+	version_two_save.erase("workdays_elapsed")
+	version_two_save.erase("lifetime_operating_costs")
+	version_two_save.erase("last_daily_expense")
+	var migrated_v2_save: Dictionary = SaveManager._migrate_save(version_two_save)
+	assert(SaveManager._validate_save(migrated_v2_save).is_empty(), "Version 2 saves must migrate to the current finance schema")
 	assert(GameState.money == 0, "Save validation must not mutate player state")
 	GameState.money = original_money
 

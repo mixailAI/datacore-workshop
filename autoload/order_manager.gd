@@ -97,18 +97,32 @@ func advance_workday() -> Dictionary:
 		return {"success": false, "expired": false, "reason": "No accepted contract"}
 	if GameState.contract_days_remaining <= 0:
 		return {"success": false, "expired": false, "reason": "Contract deadline is invalid"}
+	var finance_result: Dictionary = EconomyManager.settle_daily_operating_cost()
+	if not finance_result["success"]:
+		return {
+			"success": false,
+			"expired": false,
+			"reason": "insufficient_funds",
+			"expenses": finance_result
+		}
 	GameState.contract_days_remaining -= 1
 	if GameState.contract_days_remaining > 0:
 		return {
 			"success": true,
 			"expired": false,
-			"days_remaining": GameState.contract_days_remaining
+			"days_remaining": GameState.contract_days_remaining,
+			"expenses": finance_result
 		}
 	var expired_id: String = GameState.active_order_id
 	GameState.reputation = maxi(0, GameState.reputation - 5)
 	_clear_active_contract()
 	EventBus.order_expired.emit(expired_id)
-	return {"success": true, "expired": true, "order_id": expired_id}
+	return {
+		"success": true,
+		"expired": true,
+		"order_id": expired_id,
+		"expenses": finance_result
+	}
 
 func _clear_active_contract() -> void:
 	GameState.active_order_id = ""

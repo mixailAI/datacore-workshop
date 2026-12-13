@@ -5,7 +5,7 @@ const OrderDataScript = preload("res://scripts/data/order_data.gd")
 const SAVE_PATH: String = "user://datacore_save.json"
 const TEMP_PATH: String = "user://datacore_save.json.tmp"
 const BACKUP_PATH: String = "user://datacore_save.json.bak"
-const SAVE_VERSION: int = 2
+const SAVE_VERSION: int = 3
 const SLOT_TYPES: Dictionary = {
 	"chassis": ComponentDataScript.ComponentType.CHASSIS,
 	"motherboard": ComponentDataScript.ComponentType.MOTHERBOARD,
@@ -33,6 +33,9 @@ func save_game() -> bool:
 		"contract_accepted": GameState.contract_accepted,
 		"contract_days_remaining": GameState.contract_days_remaining,
 		"contract_budget_spent": GameState.contract_budget_spent,
+		"workdays_elapsed": GameState.workdays_elapsed,
+		"lifetime_operating_costs": GameState.lifetime_operating_costs,
+		"last_daily_expense": GameState.last_daily_expense,
 		"server_build": GameState.server_build.parts,
 		"thermal_paste_applied": GameState.server_build.thermal_paste_applied,
 		"fasteners_installed": GameState.server_build.fasteners_installed,
@@ -121,6 +124,9 @@ func load_game() -> bool:
 	GameState.contract_accepted = data["contract_accepted"]
 	GameState.contract_days_remaining = int(data["contract_days_remaining"])
 	GameState.contract_budget_spent = int(data["contract_budget_spent"])
+	GameState.workdays_elapsed = int(data["workdays_elapsed"])
+	GameState.lifetime_operating_costs = int(data["lifetime_operating_costs"])
+	GameState.last_daily_expense = int(data["last_daily_expense"])
 	GameState.server_build.parts = data["server_build"].duplicate(true)
 	GameState.server_build.thermal_paste_applied = data["thermal_paste_applied"]
 	GameState.server_build.fasteners_installed = int(data["fasteners_installed"])
@@ -146,12 +152,19 @@ func _migrate_save(data: Dictionary) -> Dictionary:
 		migrated["contract_accepted"] = not legacy_order_id.is_empty() and legacy_order != null
 		migrated["contract_days_remaining"] = legacy_order.deadline_days if migrated["contract_accepted"] else 0
 		migrated["contract_budget_spent"] = 0
+		migrated["version"] = 2
+	if migrated.get("version") == 2:
+		migrated["workdays_elapsed"] = 0
+		migrated["lifetime_operating_costs"] = 0
+		migrated["last_daily_expense"] = 0
+		migrated["version"] = SAVE_VERSION
 	return migrated
 
 func _validate_save(data: Dictionary) -> String:
 	var required_keys: Array[String] = [
 		"version", "money", "xp", "level", "reputation", "inventory", "active_order_id",
 		"contract_accepted", "contract_days_remaining", "contract_budget_spent",
+		"workdays_elapsed", "lifetime_operating_costs", "last_daily_expense",
 		"server_build", "thermal_paste_applied", "fasteners_installed", "assembly_steps",
 		"thermal_paste", "game_mode", "sandbox_mode", "cable_inventory",
 		"cable_connections", "rack_used_u", "rack_servers"
@@ -167,6 +180,11 @@ func _validate_save(data: Dictionary) -> String:
 	for key: String in ["contract_days_remaining", "contract_budget_spent"]:
 		if not _is_int_in_range(data[key], 0, 2147483647):
 			return "field '%s' must be a non-negative integer" % key
+	for key: String in ["workdays_elapsed", "lifetime_operating_costs", "last_daily_expense"]:
+		if not _is_int_in_range(data[key], 0, 2147483647):
+			return "field '%s' must be a non-negative integer" % key
+	if int(data["last_daily_expense"]) > int(data["lifetime_operating_costs"]):
+		return "last_daily_expense exceeds lifetime operating costs"
 	if not _is_int_in_range(data["level"], 1, 2147483647):
 		return "level must be a positive integer"
 	if not _is_int_in_range(data["game_mode"], GameState.GameMode.FREE_NETWORK, GameState.GameMode.SANDBOX):

@@ -2368,6 +2368,16 @@ func _show_order() -> void:
 	card.add_theme_stylebox_override("panel", _style_box(Color(0.04, 0.07, 0.1), Color(0.12, 0.26, 0.35), 1, 10))
 	panel_content.add_child(card)
 	card.add_child(details)
+	var finance_summary: Label = Label.new()
+	var daily_costs: Dictionary = EconomyManager.estimate_daily_operating_cost()
+	finance_summary.text = LocaleManager.text("finance_summary") % [
+		GameState.workdays_elapsed,
+		GameState.lifetime_operating_costs,
+		daily_costs["total"]
+	]
+	finance_summary.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	finance_summary.add_theme_color_override("font_color", Color(0.48, 0.72, 0.82))
+	panel_content.add_child(finance_summary)
 	if GameState.contract_accepted:
 		var contract_progress: Label = Label.new()
 		contract_progress.text = LocaleManager.text("contract_progress") % [
@@ -2425,15 +2435,26 @@ func _accept_contract(order_id: String) -> void:
 func _end_workday() -> void:
 	var result: Dictionary = OrderManager.advance_workday()
 	if not result["success"]:
-		_set_status(str(result["reason"]))
+		if result["reason"] == "insufficient_funds":
+			_set_status(LocaleManager.text("workday_insufficient_funds") % int(result["expenses"]["total"]))
+		else:
+			_set_status(str(result["reason"]))
 	elif result["expired"]:
 		client_delivery_complete = false
 		diagnostics_passed = false
 		_refresh_client_nameplate()
-		_set_status(LocaleManager.text("contract_expired") % str(result["order_id"]))
+		_set_status((LocaleManager.text("contract_expired") % str(result["order_id"])) + "\n" + _format_finance_receipt(result["expenses"]))
 	else:
-		_set_status(LocaleManager.text("contract_day_advanced") % int(result["days_remaining"]))
+		_set_status((LocaleManager.text("contract_day_advanced") % int(result["days_remaining"])) + "\n" + _format_finance_receipt(result["expenses"]))
+	_refresh_hud()
 	_open_panel("orders")
+
+func _format_finance_receipt(expenses: Dictionary) -> String:
+	return LocaleManager.text("finance_receipt") % [
+		int(expenses["total"]),
+		int(expenses["rent"]),
+		int(expenses["electricity"])
+	]
 
 func _refresh_client_nameplate() -> void:
 	if client_nameplate == null:
