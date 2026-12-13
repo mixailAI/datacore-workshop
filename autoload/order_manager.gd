@@ -4,6 +4,7 @@ const ComponentDataScript = preload("res://scripts/data/component_data.gd")
 const OrderDataScript = preload("res://scripts/data/order_data.gd")
 const ServerBuildScript = preload("res://scripts/data/server_build.gd")
 const CompatibilityEngineScript = preload("res://scripts/systems/compatibility_engine.gd")
+const FacilitySimulationScript = preload("res://scripts/systems/facility_simulation.gd")
 
 var orders: Dictionary = {}
 
@@ -149,6 +150,17 @@ func evaluate(build: ServerBuildScript) -> Dictionary:
 		problems.append("Accelerator compute performance is insufficient")
 	if int(build_result["estimated_power"]) > order.max_power_watts:
 		problems.append("Power budget exceeded")
+	var rack_power: int = FacilitySimulationScript.rack_power_watts(GameState.rack_servers)
+	if FacilitySimulationScript.estimate_total_power(build, ComponentDatabase, GameState.rack_servers) > FacilitySimulationScript.RACK_POWER_CAPACITY_WATTS:
+		problems.append("Rack electrical capacity exceeded")
+	var temperature_c: float = FacilitySimulationScript.estimate_temperature(
+		build,
+		ComponentDatabase,
+		rack_power,
+		FacilitySimulationScript.estimate_airflow_bonus(LocaleManager.room_layout)
+	)
+	if temperature_c > order.max_temperature_c:
+		problems.append("Thermal limit exceeded")
 	if not problems.is_empty():
 		return {"success": false, "reason": "\n".join(problems)}
 

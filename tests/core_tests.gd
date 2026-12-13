@@ -4,6 +4,7 @@ const ComponentDataScript = preload("res://scripts/data/component_data.gd")
 const OrderDataScript = preload("res://scripts/data/order_data.gd")
 const ServerBuildScript = preload("res://scripts/data/server_build.gd")
 const CompatibilityEngineScript = preload("res://scripts/systems/compatibility_engine.gd")
+const FacilitySimulationScript = preload("res://scripts/systems/facility_simulation.gd")
 const ComponentAssetFactoryScript = preload("res://scripts/visuals/component_asset_factory.gd")
 
 func _contains_mesh_instance(node: Node) -> bool:
@@ -118,7 +119,39 @@ func _ready() -> void:
 	var cable_result: Dictionary = CableManager.route_cable("Server NIC", "Fabric Switch", "LinkTrace_Cable_003")
 	assert(cable_result["success"], "A network cable should be routable")
 	assert(CableManager.network_connected(), "Network cable state should be connected")
+	assert(CableManager.network_bandwidth_mbps() >= 200000, "Network diagnostics must use cable throughput")
 	CableManager.remove_connection(GameState.cable_connections.size() - 1)
+	CableManager.add_cable("LinkTrace_Cable_003")
+	var invalid_endpoint_result: Dictionary = CableManager.route_cable("Unknown NIC", "Fabric Switch", "LinkTrace_Cable_003")
+	assert(not invalid_endpoint_result["success"], "Network cable must reject unsupported endpoints")
+	CableManager.remove_cable("LinkTrace_Cable_003")
+	CableManager.add_cable("GridLine_Cable_001")
+	var invalid_power_endpoint_result: Dictionary = CableManager.route_cable("Server PSU", "Unknown PDU", "GridLine_Cable_001")
+	assert(not invalid_power_endpoint_result["success"], "Power cable must reject unsupported endpoints")
+	var power_result: Dictionary = CableManager.route_cable("PDU", "Server PSU", "GridLine_Cable_001")
+	assert(power_result["success"] and CableManager.power_connected(), "Power tests must require an actual PSU-to-PDU connection")
+	CableManager.remove_connection(GameState.cable_connections.size() - 1)
+	var rack_profile: Array[Dictionary] = [
+		{"power_watts": 3500},
+		{"power_watts": 4200}
+	]
+	assert(FacilitySimulationScript.rack_power_watts(rack_profile) == 7700, "Rack electrical load must aggregate installed server draw")
+	var mounted_build_profile: Array[Dictionary] = [{
+		"power_watts": 900,
+		"online": true,
+		"build": build.parts.duplicate(true)
+	}]
+	assert(
+		FacilitySimulationScript.estimate_total_power(build, ComponentDatabase, mounted_build_profile) == 900,
+		"Diagnostics must not double-count the server currently installed in the rack"
+	)
+	var cool_room_temperature: float = FacilitySimulationScript.estimate_temperature(build, ComponentDatabase, 0)
+	var loaded_rack_temperature: float = FacilitySimulationScript.estimate_temperature(build, ComponentDatabase, 5000)
+	assert(loaded_rack_temperature > cool_room_temperature, "Rack power load must raise server operating temperature")
+	assert(
+		FacilitySimulationScript.estimate_temperature(build, ComponentDatabase, 0, 4.0) < cool_room_temperature,
+		"Improved room airflow must reduce operating temperature"
+	)
 
 	var original_contract_state: Dictionary = {
 		"order_id": GameState.active_order_id,

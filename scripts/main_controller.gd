@@ -6,6 +6,7 @@ const ASSET_FACTORY: Script = preload("res://scripts/visuals/component_asset_fac
 const ComponentDataScript = preload("res://scripts/data/component_data.gd")
 const OrderDataScript = preload("res://scripts/data/order_data.gd")
 const CompatibilityEngineScript = preload("res://scripts/systems/compatibility_engine.gd")
+const FacilitySimulationScript = preload("res://scripts/systems/facility_simulation.gd")
 const ORDER_ID: String = "edge_media_001"
 
 var player: CharacterBody3D
@@ -1943,6 +1944,13 @@ func _install_server_to_rack() -> void:
 		_set_status("В стойке недостаточно свободных юнитов")
 		_open_panel("build")
 		return
+	var projected_rack_power: int = FacilitySimulationScript.rack_power_watts(GameState.rack_servers) + int(result["estimated_power"])
+	if projected_rack_power > FacilitySimulationScript.RACK_POWER_CAPACITY_WATTS:
+		_set_status("Лимит питания стойки превышен: %s / %s W" % [
+			projected_rack_power, FacilitySimulationScript.RACK_POWER_CAPACITY_WATTS
+		])
+		_open_panel("build")
+		return
 	if not CableManager.power_connected() or not CableManager.network_connected():
 		_set_status("Перед установкой нужны силовой PDU и сетевой Fabric кабель")
 		_open_panel("build")
@@ -2052,7 +2060,17 @@ func _run_test() -> void:
 	var compatibility: Dictionary = CompatibilityEngineScript.validate(GameState.server_build, ComponentDatabase)
 	var result: Dictionary = compatibility.duplicate(true)
 	result["post"] = compatibility["valid"]
-	result["temperature_c"] = 34 + int(compatibility["estimated_power"] / 30)
+	var rack_power: int = FacilitySimulationScript.rack_power_watts(GameState.rack_servers)
+	result["rack_power_watts"] = rack_power
+	result["total_power_watts"] = FacilitySimulationScript.estimate_total_power(
+		GameState.server_build, ComponentDatabase, GameState.rack_servers
+	)
+	result["temperature_c"] = roundi(FacilitySimulationScript.estimate_temperature(
+		GameState.server_build,
+		ComponentDatabase,
+		rack_power,
+		FacilitySimulationScript.estimate_airflow_bonus(LocaleManager.room_layout)
+	))
 	result["performance"] = 0
 	var cpu: ComponentDataScript = ComponentDatabase.get_component(GameState.server_build.get_part_id("cpu"))
 	if cpu != null:
@@ -2062,12 +2080,28 @@ func _run_test() -> void:
 		result["fan_rpm"] = 950 + int(result["temperature_c"] * 48)
 	result["rack_nodes"] = GameState.rack_servers.size()
 	result["rack_used_u"] = GameState.rack_used_u
-	result["power_redundant"] = CableManager.power_connected() and int(compatibility["estimated_power"]) < 1600
-	result["network_redundant"] = CableManager.network_connected()
-	result["success"] = compatibility["valid"] and result["temperature_c"] <= 82
+	result["power_link"] = CableManager.power_connected()
+	result["network_link"] = CableManager.network_connected()
+	result["network_capacity_mbps"] = CableManager.network_bandwidth_mbps()
+	var thermal_limit_c: int = 82
+	var active_order: OrderDataScript = OrderManager.get_order(GameState.active_order_id)
+	if active_order != null:
+		thermal_limit_c = active_order.max_temperature_c
+	var infrastructure_ready: bool = true
+	if int(result["total_power_watts"]) > FacilitySimulationScript.RACK_POWER_CAPACITY_WATTS:
+		infrastructure_ready = false
+		result["errors"].append("Rack electrical capacity exceeded")
+	if GameState.contract_accepted and active_order != null:
+		if not result["power_link"]:
+			infrastructure_ready = false
+			result["errors"].append("Power connection to the PDU is missing")
+		if not result["network_link"] or int(result["network_capacity_mbps"]) < active_order.min_network_mbps:
+			infrastructure_ready = false
+			result["errors"].append("Fabric link bandwidth is below the contract requirement")
+	if result["temperature_c"] > thermal_limit_c:
+		result["errors"].append("Thermal limit exceeded: %s C > %s C" % [result["temperature_c"], thermal_limit_c])
+	result["success"] = compatibility["valid"] and result["temperature_c"] <= thermal_limit_c and infrastructure_ready
 	diagnostics_passed = bool(result["success"])
-	if result["temperature_c"] > 82:
-		result["errors"].append("Перегрев: температура превышает 82 C")
 	EventBus.diagnostics_finished.emit(result)
 	_set_status("POST: %s  |  %s C  |  Производительность: %s" % ["OK" if result["post"] else "ОШИБКА", result["temperature_c"], result["performance"]])
 	_show_diagnostics_result(result)
@@ -2086,10 +2120,12 @@ func _show_diagnostics_result(result: Dictionary) -> void:
 		result["performance"]
 	]
 	if result.has("fan_rpm"):
-		text.text += "\nFan RPM   %s\nRack nodes   %s / 12\nRack U used   %s / %s\nPower redundancy   %s\nFabric redundancy   %s" % [
+		text.text += "\nFan RPM   %s\nRack nodes   %s / 12\nRack U used   %s / %s\nRack power   %s / %s W\nPower link   %s\nFabric link   %s (%s Mbps)" % [
 			result["fan_rpm"], result["rack_nodes"], result["rack_used_u"], GameState.rack_capacity_u,
-			"OK" if result["power_redundant"] else "FAIL",
-			"OK" if result["network_redundant"] else "FAIL"
+			result.get("rack_power_watts", 0), FacilitySimulationScript.RACK_POWER_CAPACITY_WATTS,
+			"OK" if result.get("power_link", false) else "MISSING",
+			"OK" if result.get("network_link", false) else "MISSING",
+			result.get("network_capacity_mbps", 0)
 		]
 	text.add_theme_font_size_override("font_size", 16)
 	text.add_theme_color_override("font_color", Color(0.78, 0.89, 0.95))
@@ -2152,10 +2188,12 @@ func _show_cabling() -> void:
 		row.add_child(info)
 		var power_button: Button = Button.new()
 		power_button.text = "К PDU"
+		power_button.disabled = cable.cable_type not in CableManager.POWER_TYPES
 		power_button.pressed.connect(_route_cable.bind(cable.id, "Server PSU", "PDU"))
 		row.add_child(power_button)
 		var net_button: Button = Button.new()
 		net_button.text = "К Switch"
+		net_button.disabled = cable.cable_type not in CableManager.NETWORK_TYPES
 		net_button.pressed.connect(_route_cable.bind(cable.id, "Server NIC", "Fabric Switch"))
 		row.add_child(net_button)
 	for index: int in range(GameState.cable_connections.size()):

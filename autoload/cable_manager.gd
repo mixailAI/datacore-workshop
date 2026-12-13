@@ -38,6 +38,8 @@ func route_cable(source: String, destination: String, cable_id: String) -> Dicti
 		return {"success": false, "reason": "Selected component is not a cable"}
 	if cable.cable_type not in POWER_TYPES and cable.cable_type not in NETWORK_TYPES:
 		return {"success": false, "reason": "Unsupported cable type: " + cable.cable_type}
+	if not _valid_endpoints(cable.cable_type, source, destination):
+		return {"success": false, "reason": "Cable type does not match these endpoints"}
 	if cable.cable_length_m <= 0.0:
 		return {"success": false, "reason": "Cable has an invalid length"}
 	if not remove_cable(cable_id):
@@ -83,12 +85,46 @@ func _rebuild_connection_indices() -> void:
 
 func power_connected() -> bool:
 	for connection: Dictionary in GameState.cable_connections:
-		if str(connection["type"]) in POWER_TYPES:
+		if str(connection.get("type", "")) in POWER_TYPES and _valid_endpoints(
+			str(connection.get("type", "")),
+			str(connection.get("source", "")),
+			str(connection.get("destination", ""))
+		):
 			return true
 	return false
 
 func network_connected() -> bool:
 	for connection: Dictionary in GameState.cable_connections:
-		if str(connection["type"]) in NETWORK_TYPES:
+		if str(connection.get("type", "")) in NETWORK_TYPES and _valid_endpoints(
+			str(connection.get("type", "")),
+			str(connection.get("source", "")),
+			str(connection.get("destination", ""))
+		):
 			return true
+	return false
+
+func network_bandwidth_mbps() -> int:
+	var total_bandwidth: int = 0
+	for connection: Dictionary in GameState.cable_connections:
+		var cable_type: String = str(connection.get("type", ""))
+		if cable_type not in NETWORK_TYPES or not _valid_endpoints(
+			cable_type,
+			str(connection.get("source", "")),
+			str(connection.get("destination", ""))
+		):
+			continue
+		var cable: ComponentDataScript = ComponentDatabase.get_component(str(connection.get("id", "")))
+		if cable != null:
+			total_bandwidth += maxi(0, cable.cable_bandwidth_gbps)
+	return total_bandwidth
+
+func _valid_endpoints(cable_type: String, source: String, destination: String) -> bool:
+	if source == destination:
+		return false
+	var endpoints: Array[String] = [source, destination]
+	endpoints.sort()
+	if cable_type in POWER_TYPES:
+		return endpoints == ["PDU", "Server PSU"]
+	if cable_type in NETWORK_TYPES:
+		return endpoints == ["Fabric Switch", "Server NIC"]
 	return false
