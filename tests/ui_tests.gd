@@ -11,11 +11,47 @@ func _ready() -> void:
 	var original_build: Resource = GameState.server_build.duplicate(true)
 	var original_inventory: Dictionary = GameState.inventory.duplicate(true)
 	var original_money: int = GameState.money
+	LocaleManager.set_locale("en")
+	assert(LocaleManager.diagnostic_error("CPU socket does not match motherboard") == "CPU socket does not match the motherboard.", "Diagnostic compatibility errors must be localized in English")
+	assert(LocaleManager.diagnostic_error("Missing component: cpu") == "Required component is missing: cpu.", "Parameterized diagnostic errors must be localized")
+	assert(LocaleManager.diagnostic_error("Thermal limit exceeded: 91 C > 82 C") == "Thermal limit exceeded: 91 °C > 82 °C.", "Thermal diagnostics must preserve measured values")
+	assert(LocaleManager.diagnostic_error("CPU socket does not match motherboard\nInsufficient RAM") == "CPU socket does not match the motherboard.\nInsufficient RAM.", "Combined order diagnostics must localize each issue")
+	LocaleManager.set_locale("ru")
+	assert(LocaleManager.diagnostic_error("CPU socket does not match motherboard") == "Сокет процессора не совпадает с материнской платой.", "Diagnostic compatibility errors must be localized in Russian")
+	LocaleManager.set_locale(original_locale)
 	var original_rack_servers: Array[Dictionary] = GameState.rack_servers.duplicate(true)
 	var original_rack_used_u: int = GameState.rack_used_u
 	var game: Node3D = load("res://scenes/main.tscn").instantiate()
 	add_child(game)
 	await get_tree().process_frame
+	LocaleManager.set_locale("en")
+	game.call("_refresh_hud")
+	assert((game.get("hud") as Label).text.begins_with("LV."), "HUD progression must follow the selected language")
+	assert((game.get("inventory_label") as Label).text.begins_with("PARTS "), "HUD inventory label must be localized")
+	game.call("_open_panel", "diagnostics")
+	game.call("_show_diagnostics_result", {
+		"post": false,
+		"temperature_c": 91,
+		"estimated_power": 500,
+		"performance": 100,
+		"errors": ["CPU socket does not match motherboard"]
+	})
+	var report_labels: Array[Node] = game.get("panel_content").find_children("*", "Label", true, false)
+	var localized_report_error: bool = false
+	for report_label: Node in report_labels:
+		if (report_label as Label).text.contains("CPU socket does not match the motherboard."):
+			localized_report_error = true
+	assert(localized_report_error, "Diagnostic report must render localized compatibility errors")
+	LocaleManager.set_locale("ru")
+	game.call("_open_panel", "cabling")
+	var cabling_labels: Array[Node] = game.get("panel_content").find_children("*", "Label", true, false)
+	var localized_cabling_summary: bool = false
+	for cabling_label: Node in cabling_labels:
+		if (cabling_label as Label).text.begins_with("Питание:"):
+			localized_cabling_summary = true
+	assert(localized_cabling_summary, "Cabling summary must be localized")
+	game.call("_close_panel")
+	LocaleManager.set_locale(original_locale)
 	var original_order_id: String = GameState.active_order_id
 	var original_contract_accepted: bool = GameState.contract_accepted
 	var original_contract_days: int = GameState.contract_days_remaining

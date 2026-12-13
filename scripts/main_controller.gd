@@ -1734,18 +1734,22 @@ func _component_detail(component: ComponentDataScript) -> String:
 func _purchase(component_id: String) -> void:
 	var component: ComponentDataScript = ComponentDatabase.get_component(component_id)
 	if component == null:
-		_set_status("Покупка не выполнена: компонент отсутствует в каталоге.")
+		_set_status(LocaleManager.text("purchase_component_missing"))
 		return
 	if GameState.contract_accepted and not OrderManager.can_purchase(component.price):
 		_set_status(LocaleManager.text("contract_budget_exceeded"))
 		return
 	if not EconomyManager.purchase(component_id):
-		_set_status("Покупка не выполнена: недостаточно средств или неизвестная деталь.")
+		_set_status(LocaleManager.text("purchase_failed"))
 		return
 	var visual_created: bool = true
 	if component.component_type != ComponentDataScript.ComponentType.CABLE:
 		visual_created = _spawn_physical_component(component) != null
-	_set_status("Куплено: " + component.display_name if visual_created else "Компонент куплен и добавлен в инвентарь, но его модель недоступна.")
+	_set_status(
+		LocaleManager.text("purchase_complete") % component.display_name
+		if visual_created
+		else LocaleManager.text("purchase_model_missing")
+	)
 	_refresh_hud()
 	if active_panel == "shop":
 		shop_balance_label.text = LocaleManager.text("shop_available") % GameState.money
@@ -1759,22 +1763,22 @@ func _handle_component_drop(component_id: String, world_position: Vector3) -> vo
 		return
 	var slot_name: String = _slot_for(component)
 	if slot_name == "":
-		_set_status("Эта деталь не устанавливается через сборочный стол")
+		_set_status(LocaleManager.text("component_not_installable"))
 		return
 	if not bench_slot_positions.has(slot_name):
-		_set_status("Сборочный слот не найден")
+		_set_status(LocaleManager.text("assembly_slot_missing"))
 		return
 	var target: Vector3 = bench_slot_positions[slot_name]
 	if world_position.distance_to(target) > 1.25:
-		_set_status("Деталь не над слотом %s" % slot_name.to_upper())
+		_set_status(LocaleManager.text("component_not_over_slot") % slot_name.to_upper())
 		return
 	if not GameState.remove_inventory(component_id):
-		_set_status("Деталь отсутствует в инвентаре")
+		_set_status(LocaleManager.text("inventory_missing"))
 		return
 	var existing: String = GameState.server_build.get_part_id(slot_name)
 	if existing != "" and not GameState.add_inventory(existing):
 		GameState.add_inventory(component_id)
-		_set_status("Не удалось вернуть установленную деталь в инвентарь")
+		_set_status(LocaleManager.text("inventory_return_failed"))
 		return
 	GameState.server_build.parts[slot_name] = component_id
 	GameState.server_build.mark_step(slot_name)
@@ -1791,7 +1795,7 @@ func _handle_component_drop(component_id: String, world_position: Vector3) -> vo
 		GameState.server_build.mark_step("cpu-installed")
 	elif slot_name == "cooler":
 		GameState.server_build.mark_step("cooler-installed")
-	_set_status("Установлено на сборочный стол: " + component.display_name)
+	_set_status(LocaleManager.text("component_installed") % component.display_name)
 	EventBus.build_changed.emit()
 	_refresh_hud()
 
@@ -1902,57 +1906,60 @@ func _show_build() -> void:
 
 func _apply_thermal_paste() -> void:
 	if GameState.server_build.thermal_paste_applied:
-		_set_status("Термопаста уже нанесена")
+		_set_status(LocaleManager.text("thermal_paste_already_applied"))
 		_open_panel("build")
 		return
 	if GameState.server_build.get_part_id("cpu") == "" or GameState.server_build.get_part_id("cooler") == "":
-		_set_status("Сначала установите процессор и кулер")
+		_set_status(LocaleManager.text("install_cpu_cooler_first"))
 		_open_panel("build")
 		return
 	if GameState.thermal_paste <= 0:
-		_set_status("Термопаста закончилась")
+		_set_status(LocaleManager.text("thermal_paste_empty"))
 		_open_panel("build")
 		return
 	GameState.thermal_paste -= 1
 	GameState.server_build.thermal_paste_applied = true
 	GameState.server_build.mark_step("thermal-paste")
 	diagnostics_passed = false
-	_set_status("Термопаста нанесена ровным слоем")
+	_set_status(LocaleManager.text("thermal_paste_applied"))
 	_open_panel("build")
 
 func _install_fasteners() -> void:
 	if GameState.server_build.fasteners_installed >= 8:
-		_set_status("Все крепёжные фиксаторы установлены")
+		_set_status(LocaleManager.text("fasteners_already_installed"))
 		_open_panel("build")
 		return
 	GameState.server_build.fasteners_installed += 1
 	diagnostics_passed = false
 	if GameState.server_build.fasteners_installed == 8:
 		GameState.server_build.mark_step("fasteners")
-		_set_status("Корпус собран и закреплён")
+		_set_status(LocaleManager.text("chassis_fasteners_complete"))
 	else:
-		_set_status("Закреплен фиксатор %s из 8" % GameState.server_build.fasteners_installed)
+		_set_status(LocaleManager.text("fastener_progress") % GameState.server_build.fasteners_installed)
 	_open_panel("build")
 
 func _install_server_to_rack() -> void:
 	var result: Dictionary = CompatibilityEngineScript.validate(GameState.server_build, ComponentDatabase)
 	if not result["valid"]:
-		_set_status("Сервер нельзя установить: " + "\n".join(result["errors"]))
+		var localized_errors: Array[String] = []
+		for error: Variant in result["errors"]:
+			localized_errors.append(LocaleManager.diagnostic_error(str(error)))
+		_set_status(LocaleManager.text("rack_install_incompatible") + "\n".join(localized_errors))
 		_open_panel("build")
 		return
 	if GameState.rack_used_u + 2 > GameState.rack_capacity_u:
-		_set_status("В стойке недостаточно свободных юнитов")
+		_set_status(LocaleManager.text("rack_units_full"))
 		_open_panel("build")
 		return
 	var projected_rack_power: int = FacilitySimulationScript.rack_power_watts(GameState.rack_servers) + int(result["estimated_power"])
 	if projected_rack_power > FacilitySimulationScript.RACK_POWER_CAPACITY_WATTS:
-		_set_status("Лимит питания стойки превышен: %s / %s W" % [
+		_set_status(LocaleManager.text("rack_power_limit") % [
 			projected_rack_power, FacilitySimulationScript.RACK_POWER_CAPACITY_WATTS
 		])
 		_open_panel("build")
 		return
 	if not CableManager.power_connected() or not CableManager.network_connected():
-		_set_status("Перед установкой нужны силовой PDU и сетевой Fabric кабель")
+		_set_status(LocaleManager.text("rack_connections_required"))
 		_open_panel("build")
 		return
 	var server_index: int = GameState.rack_servers.size()
@@ -1965,7 +1972,7 @@ func _install_server_to_rack() -> void:
 	})
 	GameState.rack_used_u += 2
 	_spawn_rack_server(server_index)
-	_set_status("Сервер установлен в стойку на 2U")
+	_set_status(LocaleManager.text("rack_server_installed"))
 	_open_panel("build")
 
 func _spawn_rack_server(index: int) -> void:
@@ -2027,15 +2034,15 @@ func _install_selected(index: int, slot_name: String, options: OptionButton) -> 
 		return
 	var component: ComponentDataScript = ComponentDatabase.get_component(component_id)
 	if component == null or _slot_for(component) != slot_name:
-		_set_status("Выбранная деталь больше не подходит этому слоту")
+		_set_status(LocaleManager.text("component_wrong_slot"))
 		return
 	if not GameState.remove_inventory(component_id):
-		_set_status("Деталь отсутствует в инвентаре")
+		_set_status(LocaleManager.text("inventory_missing"))
 		return
 	var existing: String = GameState.server_build.get_part_id(slot_name)
 	if existing != "" and not GameState.add_inventory(existing):
 		GameState.add_inventory(component_id)
-		_set_status("Не удалось вернуть установленную деталь в инвентарь")
+		_set_status(LocaleManager.text("inventory_return_failed"))
 		return
 	GameState.server_build.parts[slot_name] = component_id
 	diagnostics_passed = false
@@ -2047,7 +2054,7 @@ func _remove_part(slot_name: String) -> void:
 	var component_id: String = GameState.server_build.get_part_id(slot_name)
 	if component_id != "":
 		if not GameState.add_inventory(component_id):
-			_set_status("Не удалось вернуть деталь в инвентарь")
+			_set_status(LocaleManager.text("inventory_return_failed"))
 			return
 		GameState.server_build.remove_part(slot_name)
 		diagnostics_passed = false
@@ -2103,52 +2110,59 @@ func _run_test() -> void:
 	result["success"] = compatibility["valid"] and result["temperature_c"] <= thermal_limit_c and infrastructure_ready
 	diagnostics_passed = bool(result["success"])
 	EventBus.diagnostics_finished.emit(result)
-	_set_status("POST: %s  |  %s C  |  Производительность: %s" % ["OK" if result["post"] else "ОШИБКА", result["temperature_c"], result["performance"]])
+	_set_status(LocaleManager.text("diagnostics_status") % [
+		LocaleManager.text("diagnostics_post_ok") if result["post"] else LocaleManager.text("diagnostics_post_failed"),
+		result["temperature_c"],
+		result["performance"]
+	])
 	_show_diagnostics_result(result)
 
 func _show_diagnostics_result(result: Dictionary) -> void:
 	_clear_panel()
-	_add_title("Отчёт диагностики")
+	_add_title(LocaleManager.text("diagnostics_report_title"))
 	var card: PanelContainer = PanelContainer.new()
 	card.add_theme_stylebox_override("panel", _style_box(Color(0.04, 0.07, 0.1), Color(0.12, 0.26, 0.35), 1, 10))
 	panel_content.add_child(card)
 	var text: Label = Label.new()
-	text.text = "POST   %s\n\nТемпература   %s °C\nПотребление   %s W\nBenchmark   %s" % [
-		"PASS" if result["post"] else "FAIL",
+	text.text = LocaleManager.text("diagnostics_report") % [
+		LocaleManager.text("diagnostics_post_ok") if result["post"] else LocaleManager.text("diagnostics_post_failed"),
 		result["temperature_c"],
-		result["estimated_power"],
+		result.get("total_power_watts", result.get("estimated_power", 0)),
 		result["performance"]
 	]
 	if result.has("fan_rpm"):
-		text.text += "\nFan RPM   %s\nRack nodes   %s / 12\nRack U used   %s / %s\nRack power   %s / %s W\nPower link   %s\nFabric link   %s (%s Mbps)" % [
+		text.text += LocaleManager.text("diagnostics_details") % [
 			result["fan_rpm"], result["rack_nodes"], result["rack_used_u"], GameState.rack_capacity_u,
 			result.get("rack_power_watts", 0), FacilitySimulationScript.RACK_POWER_CAPACITY_WATTS,
-			"OK" if result.get("power_link", false) else "MISSING",
-			"OK" if result.get("network_link", false) else "MISSING",
+			LocaleManager.text("power_ok") if result.get("power_link", false) else LocaleManager.text("power_missing"),
+			LocaleManager.text("power_ok") if result.get("network_link", false) else LocaleManager.text("power_missing"),
 			result.get("network_capacity_mbps", 0)
 		]
 	text.add_theme_font_size_override("font_size", 16)
 	text.add_theme_color_override("font_color", Color(0.78, 0.89, 0.95))
 	if not result["errors"].is_empty():
-		text.text += "\n\nISSUES\n— " + "\n— ".join(result["errors"])
+		var localized_errors: Array[String] = []
+		for error: Variant in result["errors"]:
+			localized_errors.append(LocaleManager.diagnostic_error(str(error)))
+		text.text += LocaleManager.text("diagnostics_issues") + "\n— ".join(localized_errors)
 	else:
-		text.text += "\n\nВсе проверки пройдены. Сервер готов к сдаче."
+		text.text += LocaleManager.text("diagnostics_passed")
 		text.add_theme_color_override("font_color", Color(0.55, 0.92, 0.73))
 	text.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	card.add_child(text)
-	_add_button("Сдать заказ  /  SUBMIT CONTRACT", _submit_order)
-	_add_button("Вернуться к сборке", func() -> void:
+	_add_button(LocaleManager.text("diagnostics_submit"), _submit_order)
+	_add_button(LocaleManager.text("return_to_assembly"), func() -> void:
 		_clear_panel()
 		_show_build()
 	)
-	_add_button("Закрыть", _close_panel)
+	_add_button(LocaleManager.text("close"), _close_panel)
 
 func _show_cabling() -> void:
-	_add_title("Схема проводки / PDU и Fabric")
+	_add_title(LocaleManager.text("cabling_title"))
 	var summary: Label = Label.new()
-	summary.text = "Питание: %s  /  Сеть: %s  /  Активных линий: %s" % [
-		"подключено" if CableManager.power_connected() else "нет",
-		"подключено" if CableManager.network_connected() else "нет",
+	summary.text = LocaleManager.text("cabling_summary") % [
+		LocaleManager.text("connected") if CableManager.power_connected() else LocaleManager.text("disconnected"),
+		LocaleManager.text("connected") if CableManager.network_connected() else LocaleManager.text("disconnected"),
 		GameState.cable_connections.size()
 	]
 	summary.add_theme_color_override("font_color", Color(0.55, 0.83, 0.96))
@@ -2166,7 +2180,7 @@ func _show_cabling() -> void:
 			available.append(cable)
 	if available.is_empty():
 		var empty: Label = Label.new()
-		empty.text = "Нет кабелей в инвентаре. Купите C13/C19/GPU16 или RJ45/SFP/QSFP в складском терминале."
+		empty.text = LocaleManager.text("cabling_empty")
 		empty.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 		list.add_child(empty)
 	for cable: ComponentDataScript in available:
@@ -2187,12 +2201,12 @@ func _show_cabling() -> void:
 		info.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		row.add_child(info)
 		var power_button: Button = Button.new()
-		power_button.text = "К PDU"
+		power_button.text = LocaleManager.text("cable_to_pdu")
 		power_button.disabled = cable.cable_type not in CableManager.POWER_TYPES
 		power_button.pressed.connect(_route_cable.bind(cable.id, "Server PSU", "PDU"))
 		row.add_child(power_button)
 		var net_button: Button = Button.new()
-		net_button.text = "К Switch"
+		net_button.text = LocaleManager.text("cable_to_switch")
 		net_button.disabled = cable.cable_type not in CableManager.NETWORK_TYPES
 		net_button.pressed.connect(_route_cable.bind(cable.id, "Server NIC", "Fabric Switch"))
 		row.add_child(net_button)
@@ -2205,24 +2219,24 @@ func _show_cabling() -> void:
 		line.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		connection_row.add_child(line)
 		var remove: Button = Button.new()
-		remove.text = "Снять"
+		remove.text = LocaleManager.text("remove_cable")
 		remove.pressed.connect(_disconnect_cable.bind(index))
 		connection_row.add_child(remove)
-	_add_button("ДИАГНОСТИКА РАЗЪЕМОВ", _run_test)
-	_add_button("Закрыть", _close_panel)
+	_add_button(LocaleManager.text("connector_diagnostics"), _run_test)
+	_add_button(LocaleManager.text("close"), _close_panel)
 
 func _route_cable(cable_id: String, source: String, destination: String) -> void:
 	var result: Dictionary = CableManager.route_cable(source, destination, cable_id)
 	if not result["success"]:
-		_set_status(str(result["reason"]))
+		_set_status(LocaleManager.diagnostic_error(str(result["reason"])))
 	else:
-		_set_status("Прокладка выполнена: " + source + " -> " + destination)
+		_set_status(LocaleManager.text("cable_routed") % [source, destination])
 		_add_visual_cable(source, destination, str(result["connection"]["type"]))
 	_open_panel("cabling")
 
 func _disconnect_cable(index: int) -> void:
 	CableManager.remove_connection(index)
-	_set_status("Провод снят и возвращён в инвентарь")
+	_set_status(LocaleManager.text("cable_removed"))
 	_open_panel("cabling")
 
 func _add_visual_cable(source: String, destination: String, cable_type: String) -> void:
@@ -2481,12 +2495,12 @@ func _refresh_client_nameplate() -> void:
 
 func _submit_order() -> void:
 	if not diagnostics_passed:
-		_set_status("Заказ не принят: сначала запустите успешную диагностику.")
+		_set_status(LocaleManager.text("client_order_failed") + LocaleManager.text("diagnostics_handoff_required"))
 		_open_panel("diagnostics")
 		return
 	var result: Dictionary = OrderManager.evaluate(GameState.server_build)
 	if not result["success"]:
-		_set_status("Заказ не принят: " + str(result["reason"]))
+		_set_status(LocaleManager.text("client_order_failed") + LocaleManager.diagnostic_error(str(result["reason"])))
 		if active_panel != "orders":
 			_show_diagnostics_result({
 				"post": false,
@@ -2497,19 +2511,19 @@ func _submit_order() -> void:
 			})
 		return
 	if OrderManager.complete_order():
-		_set_status("Заказ выполнен! Получено %s cr." % result["reward"])
+		_set_status(LocaleManager.text("order_completed") % result["reward"])
 		diagnostics_passed = false
 		_refresh_client_nameplate()
 		_refresh_hud()
 	else:
-		_set_status("Не удалось завершить заказ.")
+		_set_status(LocaleManager.text("order_completion_failed"))
 
 func _save_game() -> void:
-	_set_status("Сохранение " + ("успешно." if SaveManager.save_game() else "не удалось."))
+	_set_status(LocaleManager.text("save_success") if SaveManager.save_game() else LocaleManager.text("save_failed"))
 
 func _load_game() -> void:
 	var loaded: bool = SaveManager.load_game()
-	_set_status("Загрузка " + ("успешна." if loaded else "не удалась или сейв отсутствует."))
+	_set_status(LocaleManager.text("load_success") if loaded else LocaleManager.text("load_failed"))
 	if loaded:
 		diagnostics_passed = false
 		_sync_build_from_state()
@@ -2554,11 +2568,11 @@ func _refresh_assembly_visuals() -> void:
 
 func _refresh_hud() -> void:
 	if hud != null:
-		hud.text = "LV.%s  /  XP %s/500  /  REP %s" % [
+		hud.text = LocaleManager.text("hud_level") % [
 			GameState.level, GameState.xp % 500, GameState.reputation
 		]
 		balance_label.text = "%s CR" % GameState.money
-		inventory_label.text = "PARTS %s" % _inventory_count()
+		inventory_label.text = LocaleManager.text("hud_parts") % _inventory_count()
 
 func _inventory_count() -> int:
 	var total: int = 0
