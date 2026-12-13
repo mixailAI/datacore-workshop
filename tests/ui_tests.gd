@@ -33,6 +33,8 @@ func _ready() -> void:
 	LocaleManager.set_locale("en")
 	game.call("_refresh_hud")
 	assert((game.get("hud") as Label).text.begins_with("LV."), "HUD progression must follow the selected language")
+	var current_rank_name: String = ClientRankManager.get_current_rank(GameState.reputation).display_name("en")
+	assert((game.get("hud") as Label).text.contains(current_rank_name), "HUD must display the current customer relationship tier")
 	assert((game.get("inventory_label") as Label).text.begins_with("PARTS "), "HUD inventory label must be localized")
 	game.set("diagnostics_passed", true)
 	game.call("_open_panel", "diagnostics")
@@ -96,6 +98,7 @@ func _ready() -> void:
 	game.call("_open_panel", "orders")
 	var contract_selectors: Array[Node] = game.get("panel_content").find_children("*", "OptionButton", true, false)
 	assert(contract_selectors.size() == 1, "Order terminal must display its contract selector")
+	assert(game.get("panel_content").find_children("*", "ProgressBar", true, false).size() == 1, "Order terminal must visualize progress toward the next client rank")
 	var ai_contract_index: int = -1
 	for index: int in range((contract_selectors[0] as OptionButton).item_count):
 		if str((contract_selectors[0] as OptionButton).get_item_metadata(index)) == "ai_inference_002":
@@ -261,6 +264,7 @@ func _ready() -> void:
 	game.call("_open_panel", "client")
 	var english_dialogue: Label = game.get("panel_content").get_child(1)
 	assert(english_dialogue.text.begins_with("“Hello!"), "Client dialogue must follow the selected language")
+	assert((game.get("panel_content").get_child(2) as Label).text.contains("Client standing:"), "Client dialogue must show the operator's current relationship rank")
 	LocaleManager.set_locale(original_locale)
 	LocaleManager.set_mouse_sensitivity(original_mouse_sensitivity)
 	LocaleManager.set_touch_sensitivity(original_touch_sensitivity)

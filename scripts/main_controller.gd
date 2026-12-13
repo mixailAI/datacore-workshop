@@ -4,6 +4,7 @@ const PLAYER_SCRIPT: Script = preload("res://scripts/player_controller.gd")
 const MATERIALS: Script = preload("res://scripts/visuals/procedural_materials.gd")
 const ASSET_FACTORY: Script = preload("res://scripts/visuals/component_asset_factory.gd")
 const ComponentDataScript = preload("res://scripts/data/component_data.gd")
+const ClientRankDataScript = preload("res://scripts/data/client_rank_data.gd")
 const LicenseDataScript = preload("res://scripts/data/license_data.gd")
 const OrderDataScript = preload("res://scripts/data/order_data.gd")
 const CompatibilityEngineScript = preload("res://scripts/systems/compatibility_engine.gd")
@@ -2368,6 +2369,12 @@ func _show_client_dialogue() -> void:
 	else:
 		dialogue.text = LocaleManager.text("client_welcome") % [order.client_name, order.title]
 	panel_content.add_child(dialogue)
+	var rank_label: Label = Label.new()
+	rank_label.text = _client_rank_summary()
+	rank_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	rank_label.add_theme_color_override("font_color", Color(0.55, 0.83, 0.96))
+	panel_content.add_child(rank_label)
+	_add_client_rank_progress_bar()
 	var action_card: PanelContainer = PanelContainer.new()
 	action_card.add_theme_stylebox_override("panel", _style_box(Color(0.035, 0.065, 0.095), Color(0.11, 0.42, 0.54), 1, 12))
 	panel_content.add_child(action_card)
@@ -2425,6 +2432,12 @@ func _show_order() -> void:
 	if OrderManager.get_order(GameState.active_order_id) == null:
 		OrderManager.select_order(ORDER_ID)
 	_add_title(LocaleManager.text("orders_title"))
+	var rank_summary: Label = Label.new()
+	rank_summary.text = _client_rank_summary()
+	rank_summary.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	rank_summary.add_theme_color_override("font_color", Color(0.55, 0.83, 0.96))
+	panel_content.add_child(rank_summary)
+	_add_client_rank_progress_bar()
 	var selector_row: HBoxContainer = HBoxContainer.new()
 	panel_content.add_child(selector_row)
 	var selector_label: Label = Label.new()
@@ -2677,11 +2690,35 @@ func _refresh_assembly_visuals() -> void:
 
 func _refresh_hud() -> void:
 	if hud != null:
+		var rank: ClientRankDataScript = ClientRankManager.get_current_rank(GameState.reputation)
 		hud.text = LocaleManager.text("hud_level") % [
 			GameState.level, GameState.xp % 500, GameState.reputation
-		]
+		] + "\n" + LocaleManager.text("hud_rank") % rank.display_name(LocaleManager.locale)
 		balance_label.text = "%s CR" % GameState.money
 		inventory_label.text = LocaleManager.text("hud_parts") % _inventory_count()
+
+func _client_rank_summary() -> String:
+	var rank_progress: Dictionary = ClientRankManager.progress(GameState.reputation)
+	var current_rank: ClientRankDataScript = rank_progress["current"] as ClientRankDataScript
+	var summary: String = LocaleManager.text("client_rank_status") % [
+		current_rank.display_name(LocaleManager.locale), GameState.reputation
+	]
+	var next_rank: ClientRankDataScript = rank_progress["next"] as ClientRankDataScript
+	if next_rank == null:
+		return summary + "\n" + LocaleManager.text("client_rank_max")
+	return summary + "\n" + (LocaleManager.text("client_rank_next") % [
+		next_rank.display_name(LocaleManager.locale), rank_progress["points_to_next"]
+	])
+
+func _add_client_rank_progress_bar() -> void:
+	var rank_progress: Dictionary = ClientRankManager.progress(GameState.reputation)
+	var progress_bar: ProgressBar = ProgressBar.new()
+	progress_bar.min_value = 0.0
+	progress_bar.max_value = 100.0
+	progress_bar.value = float(rank_progress["fraction"]) * 100.0
+	progress_bar.show_percentage = false
+	progress_bar.custom_minimum_size.y = 12.0
+	panel_content.add_child(progress_bar)
 
 func _inventory_count() -> int:
 	var total: int = 0

@@ -1,0 +1,10 @@
+[gd_resource type="Resource" script_class="ClientRankData" load_steps=2 format=3]
+
+[ext_resource path="res://scripts/data/client_rank_data.gd" type="Script" id="1"]
+
+[resource]
+script = ExtResource("1")
+id = "premier"
+display_name_ru = "Премиальный оператор"
+display_name_en = "Premier operator"
+min_reputation = 50

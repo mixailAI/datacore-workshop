@@ -45,6 +45,13 @@ func _ready() -> void:
 	LocaleManager.locale = "en"
 	assert(LocaleManager.text("settings") == "Settings", "English settings labels must be available")
 	LocaleManager.locale = current_locale
+	var local_rank_progress: Dictionary = ClientRankManager.progress(0)
+	assert(local_rank_progress["current"].id == "local", "Starting reputation must map to the local client rank")
+	assert(local_rank_progress["next"].id == "regional" and local_rank_progress["points_to_next"] == 10, "Rank progress must report the next tier and remaining reputation")
+	var mid_rank_progress: Dictionary = ClientRankManager.progress(25)
+	assert(mid_rank_progress["current"].id == "trusted" and is_equal_approx(mid_rank_progress["fraction"], 1.0 / 3.0), "Rank bar progress must reflect the current reputation tier")
+	var maximum_rank_progress: Dictionary = ClientRankManager.progress(50)
+	assert(maximum_rank_progress["current"].id == "premier" and maximum_rank_progress["next"] == null, "Top reputation must stop at the highest client rank")
 	var build: ServerBuildScript = ServerBuildScript.new()
 	build.parts = {
 		"chassis": "chassis_atlas",
