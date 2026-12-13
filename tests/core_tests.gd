@@ -1,5 +1,11 @@
 extends Node
 
+const ComponentDataScript = preload("res://scripts/data/component_data.gd")
+const OrderDataScript = preload("res://scripts/data/order_data.gd")
+const ServerBuildScript = preload("res://scripts/data/server_build.gd")
+const CompatibilityEngineScript = preload("res://scripts/systems/compatibility_engine.gd")
+const ComponentAssetFactoryScript = preload("res://scripts/visuals/component_asset_factory.gd")
+
 func _contains_mesh_instance(node: Node) -> bool:
 	if node is MeshInstance3D and (node as MeshInstance3D).mesh != null:
 		return true
@@ -32,7 +38,7 @@ func _mesh_vertex_count(node: Node) -> int:
 
 func _ready() -> void:
 	await get_tree().process_frame
-	var build: ServerBuild = ServerBuild.new()
+	var build: ServerBuildScript = ServerBuildScript.new()
 	build.parts = {
 		"chassis": "chassis_atlas",
 		"motherboard": "board_nova",
@@ -44,24 +50,24 @@ func _ready() -> void:
 		"nic": "nic_link10g"
 	}
 	build.thermal_paste_applied = true
-	var result: Dictionary = CompatibilityEngine.validate(build, ComponentDatabase)
+	var result: Dictionary = CompatibilityEngineScript.validate(build, ComponentDatabase)
 	assert(result["valid"], "The reference build must be compatible: %s" % [result["errors"]])
 
-	var motherboard: ComponentData = ComponentDatabase.get_component("board_nova")
+	var motherboard: ComponentDataScript = ComponentDatabase.get_component("board_nova")
 	motherboard.socket = "WRONG_SOCKET"
-	result = CompatibilityEngine.validate(build, ComponentDatabase)
+	result = CompatibilityEngineScript.validate(build, ComponentDatabase)
 	assert(not result["valid"], "Mismatched CPU socket must fail validation")
 	assert(result["errors"].has("CPU socket does not match motherboard"))
 	motherboard.socket = "S1"
 
 	build.thermal_paste_applied = false
-	var thermal_result: Dictionary = CompatibilityEngine.validate(build, ComponentDatabase)
+	var thermal_result: Dictionary = CompatibilityEngineScript.validate(build, ComponentDatabase)
 	assert(not thermal_result["valid"], "Missing thermal paste must block compatible assembly")
 	build.thermal_paste_applied = true
 	build.mark_step("thermal-paste")
 	assert(build.assembly_steps.has("thermal-paste"), "Assembly stage should be recorded")
 
-	var ai_build: ServerBuild = ServerBuild.new()
+	var ai_build: ServerBuildScript = ServerBuildScript.new()
 	ai_build.parts = {
 		"chassis": "chassis_atlas",
 		"motherboard": "board_matrix_z6",
@@ -79,12 +85,12 @@ func _ready() -> void:
 	var ai_result: Dictionary = OrderManager.evaluate(ai_build)
 	assert(ai_result["success"], "Next-generation AI build must meet the advanced contract: %s" % [ai_result["reason"]])
 	ai_build.parts["psu"] = "psu_grid650"
-	var undersized_power_result: Dictionary = CompatibilityEngine.validate(ai_build, ComponentDatabase)
+	var undersized_power_result: Dictionary = CompatibilityEngineScript.validate(ai_build, ComponentDatabase)
 	assert(not undersized_power_result["valid"], "An accelerator build must reject an undersized PSU")
 
 	var cable_count: int = 0
-	for component: ComponentData in ComponentDatabase.get_all_components():
-		if component.component_type == ComponentData.ComponentType.CABLE:
+	for component: ComponentDataScript in ComponentDatabase.get_all_components():
+		if component.component_type == ComponentDataScript.ComponentType.CABLE:
 			cable_count += 1
 	print("Cable catalog count: ", cable_count)
 	assert(cable_count >= 120, "The cable catalog must contain at least 120 parts")
@@ -98,11 +104,11 @@ func _ready() -> void:
 	GameState.rack_used_u = 0
 	assert(GameState.rack_capacity_u >= 24, "Rack capacity must support at least 24 U")
 
-	var gpu: ComponentData = ComponentDatabase.get_component("accelerator_atlas96")
+	var gpu: ComponentDataScript = ComponentDatabase.get_component("accelerator_atlas96")
 	if gpu != null:
-		var icon: Texture2D = ComponentAssetFactory.make_icon(gpu)
+		var icon: Texture2D = ComponentAssetFactoryScript.make_icon(gpu)
 		assert(icon != null, "GPU catalog icon must be generated")
-		var model: Node3D = ComponentAssetFactory.make_model(gpu)
+		var model: Node3D = ComponentAssetFactoryScript.make_model(gpu)
 		assert(model != null and _contains_mesh_instance(model), "GPU physical model must contain a loaded static mesh")
 		assert(_mesh_surface_count(model) >= 8, "The authored accelerator must retain its separate material surfaces")
 		var accelerator_vertex_count: int = _mesh_vertex_count(model)
@@ -115,7 +121,7 @@ func _ready() -> void:
 	assert(GameState.money == 0, "Failed purchase must not change balance")
 	GameState.money = original_money
 
-	var order: OrderData = OrderManager.get_order("edge_media_001")
+	var order: OrderDataScript = OrderManager.get_order("edge_media_001")
 	assert(order != null, "Starter order resource must load")
 	print("Core tests passed: compatibility, socket mismatch, economy, order resource.")
 	get_tree().quit()

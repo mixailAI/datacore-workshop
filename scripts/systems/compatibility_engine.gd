@@ -1,7 +1,10 @@
 class_name CompatibilityEngine
 extends RefCounted
 
-static func validate(build: ServerBuild, database: Node) -> Dictionary:
+const ComponentDataScript = preload("res://scripts/data/component_data.gd")
+const ServerBuildScript = preload("res://scripts/data/server_build.gd")
+
+static func validate(build: ServerBuildScript, database: Node) -> Dictionary:
 	var errors: Array[String] = []
 	var required: Array[String] = ["chassis", "motherboard", "cpu", "cooler", "ram", "storage", "psu", "nic"]
 	for slot_name: String in required:
@@ -15,13 +18,13 @@ static func validate(build: ServerBuild, database: Node) -> Dictionary:
 	var chassis_id: String = build.get_part_id("chassis")
 	var ram_id: String = build.get_part_id("ram")
 
-	var motherboard: ComponentData = database.get_component(motherboard_id)
-	var cpu: ComponentData = database.get_component(cpu_id)
-	var cooler: ComponentData = database.get_component(cooler_id)
-	var psu: ComponentData = database.get_component(psu_id)
-	var chassis: ComponentData = database.get_component(chassis_id)
-	var ram: ComponentData = database.get_component(ram_id)
-	var accelerator: ComponentData = database.get_component(build.get_part_id("gpu"))
+	var motherboard: ComponentDataScript = database.get_component(motherboard_id)
+	var cpu: ComponentDataScript = database.get_component(cpu_id)
+	var cooler: ComponentDataScript = database.get_component(cooler_id)
+	var psu: ComponentDataScript = database.get_component(psu_id)
+	var chassis: ComponentDataScript = database.get_component(chassis_id)
+	var ram: ComponentDataScript = database.get_component(ram_id)
+	var accelerator: ComponentDataScript = database.get_component(build.get_part_id("gpu"))
 
 	if motherboard != null and cpu != null:
 		if motherboard.socket != cpu.socket:
@@ -58,10 +61,10 @@ static func validate(build: ServerBuild, database: Node) -> Dictionary:
 		"estimated_power": estimated_power
 	}
 
-static func estimate_power(build: ServerBuild, database: Node) -> int:
+static func estimate_power(build: ServerBuildScript, database: Node) -> int:
 	var total: int = 45
 	for slot_name: String in ["cpu", "motherboard", "ram", "storage", "gpu", "nic", "cooler"]:
-		var component: ComponentData = database.get_component(build.get_part_id(slot_name))
+		var component: ComponentDataScript = database.get_component(build.get_part_id(slot_name))
 		if component != null:
 			if slot_name == "cpu":
 				total += maxi(component.tdp_watts, component.power_watts)

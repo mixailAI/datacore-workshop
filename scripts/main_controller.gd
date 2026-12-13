@@ -3,6 +3,9 @@ extends Node3D
 const PLAYER_SCRIPT: Script = preload("res://scripts/player_controller.gd")
 const MATERIALS: Script = preload("res://scripts/visuals/procedural_materials.gd")
 const ASSET_FACTORY: Script = preload("res://scripts/visuals/component_asset_factory.gd")
+const ComponentDataScript = preload("res://scripts/data/component_data.gd")
+const OrderDataScript = preload("res://scripts/data/order_data.gd")
+const CompatibilityEngineScript = preload("res://scripts/systems/compatibility_engine.gd")
 const ORDER_ID: String = "edge_media_001"
 
 var player: CharacterBody3D
@@ -998,7 +1001,7 @@ func _show_shop() -> void:
 	list.add_theme_constant_override("separation", 8)
 	list.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	scroll.add_child(list)
-	for component: ComponentData in ComponentDatabase.get_all_components():
+	for component: ComponentDataScript in ComponentDatabase.get_all_components():
 		var card: PanelContainer = PanelContainer.new()
 		card.add_theme_stylebox_override("panel", _style_box(Color(0.04, 0.067, 0.1), Color(0.1, 0.21, 0.29), 1, 9))
 		list.add_child(card)
@@ -1031,51 +1034,51 @@ func _show_shop() -> void:
 		row.add_child(button)
 	_add_button("Закрыть", _close_panel)
 
-func _category_code(component: ComponentData) -> String:
+func _category_code(component: ComponentDataScript) -> String:
 	match component.component_type:
-		ComponentData.ComponentType.CPU: return "CPU"
-		ComponentData.ComponentType.MOTHERBOARD: return "BOARD"
-		ComponentData.ComponentType.RAM: return "MEM"
-		ComponentData.ComponentType.STORAGE: return "SSD"
-		ComponentData.ComponentType.GPU: return "AI"
-		ComponentData.ComponentType.PSU: return "POWER"
-		ComponentData.ComponentType.CHASSIS: return "CASE"
-		ComponentData.ComponentType.COOLER: return "THERM"
-		ComponentData.ComponentType.NIC: return "NET"
+		ComponentDataScript.ComponentType.CPU: return "CPU"
+		ComponentDataScript.ComponentType.MOTHERBOARD: return "BOARD"
+		ComponentDataScript.ComponentType.RAM: return "MEM"
+		ComponentDataScript.ComponentType.STORAGE: return "SSD"
+		ComponentDataScript.ComponentType.GPU: return "AI"
+		ComponentDataScript.ComponentType.PSU: return "POWER"
+		ComponentDataScript.ComponentType.CHASSIS: return "CASE"
+		ComponentDataScript.ComponentType.COOLER: return "THERM"
+		ComponentDataScript.ComponentType.NIC: return "NET"
 		_: return "PART"
 
-func _component_detail(component: ComponentData) -> String:
-	if component.component_type == ComponentData.ComponentType.CPU:
+func _component_detail(component: ComponentDataScript) -> String:
+	if component.component_type == ComponentDataScript.ComponentType.CPU:
 		return "%s-core / %s / score %s / %s nm / %s W" % [component.core_count, component.socket, component.performance_score, component.process_node_nm, component.tdp_watts] if component.core_count > 0 else "%s / score %s / %s W" % [component.socket, component.performance_score, component.tdp_watts]
-	if component.component_type == ComponentData.ComponentType.MOTHERBOARD:
+	if component.component_type == ComponentDataScript.ComponentType.MOTHERBOARD:
 		return "%s / %s / PCIe %s.0 / max %s GB" % [component.socket, component.ram_type, component.pcie_generation, component.max_memory_gb]
-	if component.component_type == ComponentData.ComponentType.RAM:
+	if component.component_type == ComponentDataScript.ComponentType.RAM:
 		return "%s / %s GB / %s GB/s%s" % [component.ram_type, component.memory_gb, component.memory_bandwidth_gbps, " / ECC" if component.ecc_memory else ""]
-	if component.component_type == ComponentData.ComponentType.STORAGE:
+	if component.component_type == ComponentDataScript.ComponentType.STORAGE:
 		return "%s GB / %s" % [component.storage_gb, component.technology]
-	if component.component_type == ComponentData.ComponentType.GPU:
+	if component.component_type == ComponentDataScript.ComponentType.GPU:
 		return "%s GB HBM / %s TFLOPS / PCIe %s.0 / %s W" % [component.accelerator_memory_gb, component.tensor_tflops, component.pcie_generation, component.power_watts]
-	if component.component_type == ComponentData.ComponentType.NIC:
+	if component.component_type == ComponentDataScript.ComponentType.NIC:
 		return "%s Mbps" % component.network_mbps
-	if component.component_type == ComponentData.ComponentType.PSU:
+	if component.component_type == ComponentDataScript.ComponentType.PSU:
 		return "%s W" % component.power_watts
-	if component.component_type == ComponentData.ComponentType.COOLER:
+	if component.component_type == ComponentDataScript.ComponentType.COOLER:
 		return "%s W cooling / %s" % [component.cooling_capacity_watts, component.technology]
 	return component.socket if component.socket != "" else component.form_factor
 
 func _purchase(component_id: String) -> void:
-	var component: ComponentData = ComponentDatabase.get_component(component_id)
+	var component: ComponentDataScript = ComponentDatabase.get_component(component_id)
 	if not EconomyManager.purchase(component_id):
 		_set_status("Покупка не выполнена: недостаточно средств или неизвестная деталь.")
 		return
-	if component.component_type != ComponentData.ComponentType.CABLE:
+	if component.component_type != ComponentDataScript.ComponentType.CABLE:
 		_spawn_physical_component(component)
 	_set_status("Куплено: " + component.display_name)
 	_refresh_hud()
 	_open_panel("shop")
 
 func _handle_component_drop(component_id: String, world_position: Vector3) -> void:
-	var component: ComponentData = ComponentDatabase.get_component(component_id)
+	var component: ComponentDataScript = ComponentDatabase.get_component(component_id)
 	if component == null:
 		return
 	var slot_name: String = _slot_for(component)
@@ -1115,7 +1118,7 @@ func _handle_component_drop(component_id: String, world_position: Vector3) -> vo
 	EventBus.build_changed.emit()
 	_refresh_hud()
 
-func _spawn_physical_component(component: ComponentData) -> RigidBody3D:
+func _spawn_physical_component(component: ComponentDataScript) -> RigidBody3D:
 	var item: RigidBody3D = RigidBody3D.new()
 	item.name = "Physical_" + component.id
 	item.position = Vector3(0.0, 1.25, -2.1)
@@ -1195,7 +1198,7 @@ func _show_build() -> void:
 		options.add_item("Установить из инвентаря")
 		options.set_item_metadata(0, "")
 		var item_index: int = 1
-		for component: ComponentData in ComponentDatabase.get_all_components():
+		for component: ComponentDataScript in ComponentDatabase.get_all_components():
 			if _slot_for(component) == slot_name and int(GameState.inventory.get(component.id, 0)) > 0:
 				options.add_item("%s (x%s)" % [component.display_name, GameState.inventory[component.id]])
 				options.set_item_metadata(item_index, component.id)
@@ -1207,7 +1210,7 @@ func _show_build() -> void:
 			remove_button.text = "Снять"
 			remove_button.pressed.connect(_remove_part.bind(slot_name))
 			row.add_child(remove_button)
-	var result: Dictionary = CompatibilityEngine.validate(GameState.server_build, ComponentDatabase)
+	var result: Dictionary = CompatibilityEngineScript.validate(GameState.server_build, ComponentDatabase)
 	var check: Label = Label.new()
 	check.text = "Текущий статус: " + ("совместимо" if result["valid"] else "нужна проверка; ошибок: %s" % result["errors"].size())
 	check.add_theme_color_override("font_color", Color(0.55, 0.9, 0.68) if result["valid"] else Color(1.0, 0.72, 0.45))
@@ -1249,7 +1252,7 @@ func _install_fasteners() -> void:
 	_open_panel("build")
 
 func _install_server_to_rack() -> void:
-	var result: Dictionary = CompatibilityEngine.validate(GameState.server_build, ComponentDatabase)
+	var result: Dictionary = CompatibilityEngineScript.validate(GameState.server_build, ComponentDatabase)
 	if not result["valid"]:
 		_set_status("Сервер нельзя установить: " + "\n".join(result["errors"]))
 		_open_panel("build")
@@ -1309,17 +1312,17 @@ func _sync_rack_visuals() -> void:
 		if not has_node("RackServer_%s" % index):
 			_spawn_rack_server(index)
 
-func _slot_for(component: ComponentData) -> String:
+func _slot_for(component: ComponentDataScript) -> String:
 	match component.component_type:
-		ComponentData.ComponentType.CHASSIS: return "chassis"
-		ComponentData.ComponentType.MOTHERBOARD: return "motherboard"
-		ComponentData.ComponentType.CPU: return "cpu"
-		ComponentData.ComponentType.COOLER: return "cooler"
-		ComponentData.ComponentType.RAM: return "ram"
-		ComponentData.ComponentType.STORAGE: return "storage"
-		ComponentData.ComponentType.GPU: return "gpu"
-		ComponentData.ComponentType.PSU: return "psu"
-		ComponentData.ComponentType.NIC: return "nic"
+		ComponentDataScript.ComponentType.CHASSIS: return "chassis"
+		ComponentDataScript.ComponentType.MOTHERBOARD: return "motherboard"
+		ComponentDataScript.ComponentType.CPU: return "cpu"
+		ComponentDataScript.ComponentType.COOLER: return "cooler"
+		ComponentDataScript.ComponentType.RAM: return "ram"
+		ComponentDataScript.ComponentType.STORAGE: return "storage"
+		ComponentDataScript.ComponentType.GPU: return "gpu"
+		ComponentDataScript.ComponentType.PSU: return "psu"
+		ComponentDataScript.ComponentType.NIC: return "nic"
 		_: return ""
 
 func _install_selected(index: int, slot_name: String, options: OptionButton) -> void:
@@ -1348,12 +1351,12 @@ func _remove_part(slot_name: String) -> void:
 
 func _run_test() -> void:
 	EventBus.diagnostics_started.emit()
-	var compatibility: Dictionary = CompatibilityEngine.validate(GameState.server_build, ComponentDatabase)
+	var compatibility: Dictionary = CompatibilityEngineScript.validate(GameState.server_build, ComponentDatabase)
 	var result: Dictionary = compatibility.duplicate(true)
 	result["post"] = compatibility["valid"]
 	result["temperature_c"] = 34 + int(compatibility["estimated_power"] / 30)
 	result["performance"] = 0
-	var cpu: ComponentData = ComponentDatabase.get_component(GameState.server_build.get_part_id("cpu"))
+	var cpu: ComponentDataScript = ComponentDatabase.get_component(GameState.server_build.get_part_id("cpu"))
 	if cpu != null:
 		result["performance"] = cpu.performance_score
 	result["fan_rpm"] = 0
@@ -1421,9 +1424,9 @@ func _show_cabling() -> void:
 	var list: VBoxContainer = VBoxContainer.new()
 	list.add_theme_constant_override("separation", 8)
 	scroll.add_child(list)
-	var available: Array[ComponentData] = []
+	var available: Array[ComponentDataScript] = []
 	for cable_id: Variant in GameState.cable_inventory.keys():
-		var cable: ComponentData = ComponentDatabase.get_component(str(cable_id))
+		var cable: ComponentDataScript = ComponentDatabase.get_component(str(cable_id))
 		if cable != null:
 			available.append(cable)
 	if available.is_empty():
@@ -1431,7 +1434,7 @@ func _show_cabling() -> void:
 		empty.text = "Нет кабелей в инвентаре. Купите C13/C19/GPU16 или RJ45/SFP/QSFP в складском терминале."
 		empty.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 		list.add_child(empty)
-	for cable: ComponentData in available:
+	for cable: ComponentDataScript in available:
 		var card: PanelContainer = PanelContainer.new()
 		card.add_theme_stylebox_override("panel", _style_box(Color(0.04, 0.07, 0.1), Color(0.12, 0.26, 0.35), 1, 9))
 		list.add_child(card)
@@ -1522,7 +1525,7 @@ func _show_order() -> void:
 	selector_row.add_child(contracts)
 	var selected_index: int = 0
 	var contract_index: int = 0
-	for available_order: OrderData in OrderManager.orders.values():
+	for available_order: OrderDataScript in OrderManager.orders.values():
 		contracts.add_item("%s  /  %s" % [available_order.title, available_order.client_name])
 		contracts.set_item_metadata(contract_index, available_order.id)
 		if available_order.id == GameState.active_order_id:
@@ -1531,7 +1534,7 @@ func _show_order() -> void:
 	contracts.select(selected_index)
 	contracts.item_selected.connect(_select_contract.bind(contracts))
 
-	var order: OrderData = OrderManager.get_order(GameState.active_order_id)
+	var order: OrderDataScript = OrderManager.get_order(GameState.active_order_id)
 	if order == null:
 		_set_status("Нет доступных контрактов.")
 		return
@@ -1589,8 +1592,8 @@ func _submit_order() -> void:
 		if active_panel != "orders":
 			_show_diagnostics_result({
 				"post": false,
-				"temperature_c": CompatibilityEngine.estimate_power(GameState.server_build, ComponentDatabase),
-				"estimated_power": CompatibilityEngine.estimate_power(GameState.server_build, ComponentDatabase),
+				"temperature_c": CompatibilityEngineScript.estimate_power(GameState.server_build, ComponentDatabase),
+				"estimated_power": CompatibilityEngineScript.estimate_power(GameState.server_build, ComponentDatabase),
 				"performance": 0,
 				"errors": [str(result["reason"])]
 			})

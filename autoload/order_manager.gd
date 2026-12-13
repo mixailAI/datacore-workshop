@@ -1,5 +1,10 @@
 extends Node
 
+const ComponentDataScript = preload("res://scripts/data/component_data.gd")
+const OrderDataScript = preload("res://scripts/data/order_data.gd")
+const ServerBuildScript = preload("res://scripts/data/server_build.gd")
+const CompatibilityEngineScript = preload("res://scripts/systems/compatibility_engine.gd")
+
 var orders: Dictionary = {}
 
 func _ready() -> void:
@@ -15,33 +20,33 @@ func load_orders() -> void:
 	while name != "":
 		if name.ends_with(".tres") or name.ends_with(".res"):
 			var order: Resource = load(path + "/" + name)
-			if order is OrderData:
+			if order is OrderDataScript:
 				orders[order.id] = order
 		name = directory.get_next()
 	directory.list_dir_end()
 
-func get_order(order_id: String) -> OrderData:
-	return orders.get(order_id) as OrderData
+func get_order(order_id: String) -> OrderDataScript:
+	return orders.get(order_id) as OrderDataScript
 
 func select_order(order_id: String) -> void:
 	if orders.has(order_id):
 		GameState.active_order_id = order_id
 		EventBus.order_selected.emit(order_id)
 
-func evaluate(build: ServerBuild) -> Dictionary:
-	var order: OrderData = get_order(GameState.active_order_id)
+func evaluate(build: ServerBuildScript) -> Dictionary:
+	var order: OrderDataScript = get_order(GameState.active_order_id)
 	if order == null:
 		return {"success": false, "reason": "No active order"}
 
-	var build_result: Dictionary = CompatibilityEngine.validate(build, ComponentDatabase)
+	var build_result: Dictionary = CompatibilityEngineScript.validate(build, ComponentDatabase)
 	if not build_result["valid"]:
 		return {"success": false, "reason": "\n".join(build_result["errors"])}
 
-	var cpu: ComponentData = ComponentDatabase.get_component(build.get_part_id("cpu"))
-	var ram: ComponentData = ComponentDatabase.get_component(build.get_part_id("ram"))
-	var storage: ComponentData = ComponentDatabase.get_component(build.get_part_id("storage"))
-	var nic: ComponentData = ComponentDatabase.get_component(build.get_part_id("nic"))
-	var accelerator: ComponentData = ComponentDatabase.get_component(build.get_part_id("gpu"))
+	var cpu: ComponentDataScript = ComponentDatabase.get_component(build.get_part_id("cpu"))
+	var ram: ComponentDataScript = ComponentDatabase.get_component(build.get_part_id("ram"))
+	var storage: ComponentDataScript = ComponentDatabase.get_component(build.get_part_id("storage"))
+	var nic: ComponentDataScript = ComponentDatabase.get_component(build.get_part_id("nic"))
+	var accelerator: ComponentDataScript = ComponentDatabase.get_component(build.get_part_id("gpu"))
 
 	var problems: Array[String] = []
 	if cpu == null or cpu.performance_score < order.min_cpu_score:
@@ -71,7 +76,7 @@ func complete_order() -> bool:
 	var result: Dictionary = evaluate(GameState.server_build)
 	if not result["success"]:
 		return false
-	var order: OrderData = get_order(GameState.active_order_id)
+	var order: OrderDataScript = get_order(GameState.active_order_id)
 	GameState.money += int(result["reward"])
 	GameState.reputation += order.reputation_reward
 	GameState.xp += order.xp_reward

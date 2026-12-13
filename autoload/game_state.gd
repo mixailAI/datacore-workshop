@@ -1,12 +1,14 @@
 extends Node
 
+const ServerBuildScript = preload("res://scripts/data/server_build.gd")
+
 var money: int = 12000
 var xp: int = 0
 var level: int = 1
 var reputation: int = 0
 var inventory: Dictionary = {}
 var active_order_id: String = ""
-var server_build: ServerBuild = ServerBuild.new()
+var server_build: ServerBuildScript = ServerBuildScript.new()
 var rack_capacity_u: int = 24
 var rack_used_u: int = 0
 var rack_servers: Array[Dictionary] = []

@@ -1,5 +1,7 @@
 extends Node
 
+const ComponentDataScript = preload("res://scripts/data/component_data.gd")
+
 const POWER_TYPES: Array[String] = ["C13", "C19", "CPU8", "GPU16"]
 const NETWORK_TYPES: Array[String] = ["RJ45", "SFP+", "SFP28", "QSFP28"]
 
@@ -21,7 +23,7 @@ func remove_cable(component_id: String, quantity: int = 1) -> bool:
 	return true
 
 func route_cable(source: String, destination: String, cable_id: String) -> Dictionary:
-	var cable: ComponentData = ComponentDatabase.get_component(cable_id)
+	var cable: ComponentDataScript = ComponentDatabase.get_component(cable_id)
 	if cable == null:
 		return {"success": false, "reason": "Unknown cable"}
 	if not remove_cable(cable_id):
