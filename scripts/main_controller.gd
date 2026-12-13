@@ -43,12 +43,42 @@ var slot_marker_root: Node3D
 var assembly_preview_root: Node3D
 var assembly_preview_parts: Dictionary = {}
 var layout_architecture_root: Node3D
+var shop_search: LineEdit
+var shop_category: OptionButton
+var shop_results: VBoxContainer
+var shop_summary: Label
+var shop_balance_label: Label
+var shop_more_button: Button
+var shop_filter_timer: Timer
+var shop_visible_limit: int = 32
+var shop_category_types: Array[int] = [
+	ComponentDataScript.ComponentType.CPU,
+	ComponentDataScript.ComponentType.MOTHERBOARD,
+	ComponentDataScript.ComponentType.RAM,
+	ComponentDataScript.ComponentType.STORAGE,
+	ComponentDataScript.ComponentType.GPU,
+	ComponentDataScript.ComponentType.NIC,
+	ComponentDataScript.ComponentType.PSU,
+	ComponentDataScript.ComponentType.CHASSIS,
+	ComponentDataScript.ComponentType.COOLER,
+	ComponentDataScript.ComponentType.FAN,
+	ComponentDataScript.ComponentType.CABLE,
+	ComponentDataScript.ComponentType.SWITCH,
+	ComponentDataScript.ComponentType.UPS,
+	ComponentDataScript.ComponentType.PDU,
+	ComponentDataScript.ComponentType.RACK
+]
 var bench_slot_nodes: Dictionary = {}
 var bench_slot_positions: Dictionary = {}
 var rack_slot_nodes: Array[Node3D] = []
 var animated_fans: Array[MeshInstance3D] = []
 
 func _ready() -> void:
+	shop_filter_timer = Timer.new()
+	shop_filter_timer.one_shot = true
+	shop_filter_timer.wait_time = 0.18
+	shop_filter_timer.timeout.connect(_on_shop_filter_timeout)
+	add_child(shop_filter_timer)
 	_build_room()
 	_refresh_station_labels()
 	_apply_room_layout()
@@ -1272,6 +1302,8 @@ func _on_locale_changed(_locale: String) -> void:
 			_show_mode_menu()
 	if active_panel == "settings":
 		_open_panel("settings")
+	elif not active_panel.is_empty():
+		_open_panel(active_panel)
 	_set_status(LocaleManager.text("settings_saved"))
 
 func _refresh_station_labels() -> void:
@@ -1447,6 +1479,8 @@ func _style_box(background: Color, border: Color, border_width: int, radius: int
 	return style
 
 func _open_panel(panel_name: String) -> void:
+	if panel_name != "shop" and shop_filter_timer != null:
+		shop_filter_timer.stop()
 	active_panel = panel_name
 	if panel_name == "settings" and mode_overlay != null and is_instance_valid(mode_overlay):
 		mode_overlay.visible = false
@@ -1511,48 +1545,156 @@ func _show_shop() -> void:
 	var compact_layout: bool = get_viewport().get_visible_rect().size.x < 760.0
 	_add_title(LocaleManager.text("shop_catalog"))
 	var money: Label = Label.new()
+	shop_balance_label = money
 	money.text = LocaleManager.text("shop_available") % GameState.money
 	money.add_theme_color_override("font_color", Color(0.52, 0.72, 0.82))
 	panel_content.add_child(money)
+	var filters: HBoxContainer = HBoxContainer.new()
+	filters.add_theme_constant_override("separation", 10)
+	panel_content.add_child(filters)
+	shop_search = LineEdit.new()
+	shop_search.placeholder_text = LocaleManager.text("shop_search")
+	shop_search.clear_button_enabled = true
+	shop_search.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	shop_search.custom_minimum_size.y = 42.0
+	shop_search.text_changed.connect(_schedule_shop_filter)
+	filters.add_child(shop_search)
+	shop_category = OptionButton.new()
+	shop_category.custom_minimum_size = Vector2(188.0 if not compact_layout else 132.0, 42.0)
+	shop_category.add_item(LocaleManager.text("shop_all_categories"))
+	shop_category.set_item_metadata(0, -1)
+	for component_type: int in shop_category_types:
+		var category_key: String = _shop_category_key(component_type)
+		shop_category.add_item(LocaleManager.text(category_key))
+		shop_category.set_item_metadata(shop_category.item_count - 1, component_type)
+	shop_category.item_selected.connect(func(_index: int) -> void:
+		shop_visible_limit = 32
+		_refresh_shop_results("")
+	)
+	filters.add_child(shop_category)
+	shop_summary = Label.new()
+	shop_summary.add_theme_color_override("font_color", Color(0.48, 0.72, 0.82))
+	panel_content.add_child(shop_summary)
 	var scroll: ScrollContainer = ScrollContainer.new()
 	scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	panel_content.add_child(scroll)
-	var list: VBoxContainer = VBoxContainer.new()
-	list.add_theme_constant_override("separation", 8)
-	list.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	scroll.add_child(list)
+	shop_results = VBoxContainer.new()
+	shop_results.add_theme_constant_override("separation", 8)
+	shop_results.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	scroll.add_child(shop_results)
+	shop_more_button = Button.new()
+	shop_more_button.text = LocaleManager.text("shop_show_more")
+	shop_more_button.custom_minimum_size.y = 46.0
+	shop_more_button.pressed.connect(func() -> void:
+		shop_visible_limit += 32
+		_refresh_shop_results("")
+	)
+	panel_content.add_child(shop_more_button)
+	shop_visible_limit = 32
+	_refresh_shop_results("")
+	_add_button(LocaleManager.text("close"), _close_panel)
+
+func _refresh_shop_results(_query: String) -> void:
+	if shop_results == null or not is_instance_valid(shop_results):
+		return
+	for child: Node in shop_results.get_children():
+		shop_results.remove_child(child)
+		child.free()
+	var needle: String = shop_search.text.strip_edges().to_lower()
+	var selected_type: int = int(shop_category.get_item_metadata(shop_category.selected))
+	var matches: Array[ComponentDataScript] = []
 	for component: ComponentDataScript in ComponentDatabase.get_all_components():
-		var card: PanelContainer = PanelContainer.new()
-		card.add_theme_stylebox_override("panel", _style_box(Color(0.04, 0.067, 0.1), Color(0.1, 0.21, 0.29), 1, 9))
-		list.add_child(card)
-		var row: BoxContainer = VBoxContainer.new() if compact_layout else HBoxContainer.new()
-		row.add_theme_constant_override("separation", 12)
-		card.add_child(row)
-		var icon: TextureRect = TextureRect.new()
-		icon.texture = ASSET_FACTORY.make_icon(component)
-		icon.custom_minimum_size = Vector2(56.0, 56.0) if compact_layout else Vector2(72.0, 72.0)
-		icon.expand_mode = TextureRect.EXPAND_FIT_WIDTH_PROPORTIONAL
-		icon.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
-		row.add_child(icon)
-		var details: VBoxContainer = VBoxContainer.new()
-		details.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		details.add_theme_constant_override("separation", 2)
-		row.add_child(details)
-		var item_name: Label = Label.new()
-		item_name.text = component.display_name
-		item_name.add_theme_color_override("font_color", Color(0.84, 0.93, 0.98))
-		details.add_child(item_name)
-		var item_specs: Label = Label.new()
-		item_specs.text = _component_detail(component)
-		item_specs.add_theme_font_size_override("font_size", 11)
-		item_specs.add_theme_color_override("font_color", Color(0.43, 0.61, 0.71))
-		details.add_child(item_specs)
-		var button: Button = Button.new()
-		button.text = "%s cr  /  BUY" % component.price
-		button.custom_minimum_size = Vector2(0.0 if compact_layout else 146.0, 48.0 if compact_layout else 42.0)
-		button.pressed.connect(_purchase.bind(component.id))
-		row.add_child(button)
-	_add_button("Закрыть", _close_panel)
+		if selected_type >= 0 and component.component_type != selected_type:
+			continue
+		var searchable: String = "%s %s %s %s" % [
+			component.id, component.display_name, component.brand_stub, _component_detail(component)
+		]
+		if not needle.is_empty() and not searchable.to_lower().contains(needle):
+			continue
+		matches.append(component)
+	matches.sort_custom(func(a: ComponentDataScript, b: ComponentDataScript) -> bool:
+		if a.price == b.price:
+			return a.display_name.naturalcasecmp_to(b.display_name) < 0
+		return a.price < b.price
+	)
+	var visible_count: int = mini(matches.size(), shop_visible_limit)
+	shop_summary.text = LocaleManager.text("shop_results") % [matches.size(), visible_count]
+	shop_more_button.visible = visible_count < matches.size()
+	if matches.is_empty():
+		var empty: Label = Label.new()
+		empty.text = LocaleManager.text("shop_empty")
+		empty.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		empty.custom_minimum_size.y = 72.0
+		shop_results.add_child(empty)
+		return
+	var compact_layout: bool = get_viewport().get_visible_rect().size.x < 760.0
+	for index: int in range(visible_count):
+		_add_shop_component_card(matches[index], compact_layout)
+
+func _add_shop_component_card(component: ComponentDataScript, compact_layout: bool) -> void:
+	var card: PanelContainer = PanelContainer.new()
+	card.add_theme_stylebox_override("panel", _style_box(Color(0.04, 0.067, 0.1), Color(0.1, 0.21, 0.29), 1, 9))
+	shop_results.add_child(card)
+	var row: BoxContainer = VBoxContainer.new() if compact_layout else HBoxContainer.new()
+	row.add_theme_constant_override("separation", 12)
+	card.add_child(row)
+	var icon: TextureRect = TextureRect.new()
+	icon.texture = ASSET_FACTORY.make_icon(component)
+	icon.custom_minimum_size = Vector2(56.0, 56.0) if compact_layout else Vector2(72.0, 72.0)
+	icon.expand_mode = TextureRect.EXPAND_FIT_WIDTH_PROPORTIONAL
+	icon.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+	row.add_child(icon)
+	var details: VBoxContainer = VBoxContainer.new()
+	details.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	details.add_theme_constant_override("separation", 2)
+	row.add_child(details)
+	var item_name: Label = Label.new()
+	item_name.text = component.display_name
+	item_name.add_theme_color_override("font_color", Color(0.84, 0.93, 0.98))
+	details.add_child(item_name)
+	var item_specs: Label = Label.new()
+	item_specs.text = _component_detail(component)
+	item_specs.add_theme_font_size_override("font_size", 11)
+	item_specs.add_theme_color_override("font_color", Color(0.43, 0.61, 0.71))
+	details.add_child(item_specs)
+	var owned_count: int = int(GameState.cable_inventory.get(component.id, 0)) if component.component_type == ComponentDataScript.ComponentType.CABLE else int(GameState.inventory.get(component.id, 0))
+	var stock: Label = Label.new()
+	stock.text = LocaleManager.text("shop_in_stock") % owned_count
+	stock.add_theme_font_size_override("font_size", 11)
+	stock.add_theme_color_override("font_color", Color(0.35, 0.75, 0.61))
+	details.add_child(stock)
+	var button: Button = Button.new()
+	button.text = LocaleManager.text("shop_buy") % component.price
+	button.custom_minimum_size = Vector2(0.0 if compact_layout else 146.0, 48.0 if compact_layout else 42.0)
+	button.pressed.connect(_purchase.bind(component.id))
+	row.add_child(button)
+
+func _schedule_shop_filter(_query: String) -> void:
+	shop_visible_limit = 32
+	if shop_filter_timer != null:
+		shop_filter_timer.start()
+
+func _on_shop_filter_timeout() -> void:
+	_refresh_shop_results("")
+
+func _shop_category_key(component_type: int) -> String:
+	match component_type:
+		ComponentDataScript.ComponentType.CPU: return "category_cpu"
+		ComponentDataScript.ComponentType.MOTHERBOARD: return "category_motherboard"
+		ComponentDataScript.ComponentType.RAM: return "category_ram"
+		ComponentDataScript.ComponentType.STORAGE: return "category_storage"
+		ComponentDataScript.ComponentType.GPU: return "category_gpu"
+		ComponentDataScript.ComponentType.NIC: return "category_nic"
+		ComponentDataScript.ComponentType.PSU: return "category_psu"
+		ComponentDataScript.ComponentType.CHASSIS: return "category_chassis"
+		ComponentDataScript.ComponentType.COOLER: return "category_cooler"
+		ComponentDataScript.ComponentType.FAN: return "category_fan"
+		ComponentDataScript.ComponentType.CABLE: return "category_cable"
+		ComponentDataScript.ComponentType.SWITCH: return "category_switch"
+		ComponentDataScript.ComponentType.UPS: return "category_ups"
+		ComponentDataScript.ComponentType.PDU: return "category_pdu"
+		ComponentDataScript.ComponentType.RACK: return "category_rack"
+		_: return "shop_all_categories"
 
 func _category_code(component: ComponentDataScript) -> String:
 	match component.component_type:
@@ -1599,7 +1741,11 @@ func _purchase(component_id: String) -> void:
 		visual_created = _spawn_physical_component(component) != null
 	_set_status("Куплено: " + component.display_name if visual_created else "Компонент куплен и добавлен в инвентарь, но его модель недоступна.")
 	_refresh_hud()
-	_open_panel("shop")
+	if active_panel == "shop":
+		shop_balance_label.text = LocaleManager.text("shop_available") % GameState.money
+		_refresh_shop_results("")
+	else:
+		_open_panel("shop")
 
 func _handle_component_drop(component_id: String, world_position: Vector3) -> void:
 	var component: ComponentDataScript = ComponentDatabase.get_component(component_id)

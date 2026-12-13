@@ -8,6 +8,7 @@ func _ready() -> void:
 	var original_touch_sensitivity: float = LocaleManager.touch_sensitivity
 	var original_build: Resource = GameState.server_build.duplicate(true)
 	var original_inventory: Dictionary = GameState.inventory.duplicate(true)
+	var original_money: int = GameState.money
 	var game: Node3D = load("res://scenes/main.tscn").instantiate()
 	add_child(game)
 	await get_tree().process_frame
@@ -61,7 +62,34 @@ func _ready() -> void:
 	assert(game.find_child("AssemblyPreview", true, false).get_child_count() == 2)
 	GameState.server_build = original_build
 	GameState.inventory = original_inventory
+	GameState.money = original_money
 	game.call("_refresh_assembly_visuals")
+	game.call("_close_panel")
+	game.call("_open_panel", "shop")
+	assert(game.get("shop_results").get_child_count() == 32, "Large supplier catalog must create only the first page of item cards")
+	var more_button: Button = game.get("shop_more_button")
+	assert(more_button.visible, "Supplier must offer another page when the catalog has more results")
+	more_button.emit_signal("pressed")
+	assert(game.get("shop_results").get_child_count() == 64, "Supplier pagination must append one bounded page at a time")
+	var shop_search: LineEdit = game.get("shop_search")
+	shop_search.text = "cpu_helios"
+	game.call("_refresh_shop_results", "")
+	assert(game.get("shop_results").get_child_count() == 1, "Supplier search must filter catalog entries by component ID")
+	GameState.money = 10000
+	var purchase_balance: int = GameState.money
+	game.call("_purchase", "cpu_helios")
+	assert(GameState.money < purchase_balance, "Buying a filtered supplier item must charge the player")
+	assert((game.get("shop_search") as LineEdit).text == "cpu_helios", "Purchases must preserve the current supplier search")
+	var card_stock: Label = game.get("shop_results").get_child(0).get_child(0).get_child(1).get_child(2)
+	assert(card_stock.text.ends_with("1"), "Supplier card stock must refresh immediately after purchase")
+	var category_picker: OptionButton = game.get("shop_category")
+	category_picker.select(2)
+	game.call("_refresh_shop_results", "")
+	assert(game.get("shop_results").get_child_count() == 1 and game.get("shop_results").get_child(0) is Label, "Category filter must show an empty-state message when no items match")
+	category_picker.select(0)
+	shop_search.clear()
+	game.call("_refresh_shop_results", "")
+	assert(game.get("shop_results").get_child_count() == 32, "Returning to all categories must restore the first supplier page")
 	game.call("_close_panel")
 	game.call("_open_panel", "client")
 	var english_dialogue: Label = game.get("panel_content").get_child(1)
