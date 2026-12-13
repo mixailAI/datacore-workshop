@@ -45,6 +45,10 @@ func _load_component(resource_path: String) -> void:
 		load_error_count += 1
 		push_error("Component Resource has a negative price: " + resource_path)
 		return
+	if component.condition not in ComponentDataScript.CONDITIONS:
+		load_error_count += 1
+		push_error("Component Resource has an unsupported condition: " + resource_path)
+		return
 	if component.component_type < 0 or component.component_type >= ComponentDataScript.ComponentType.size():
 		load_error_count += 1
 		push_error("Component Resource has an invalid type: " + resource_path)

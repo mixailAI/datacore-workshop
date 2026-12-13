@@ -9,6 +9,7 @@ display_name = "Vector DDR5 32 GB"
 component_type = 2
 brand_stub = "Northbyte"
 price = 180
+condition = "refurbished"
 ram_type = "DDR5"
 power_watts = 8
 memory_gb = 32

@@ -19,6 +19,8 @@ enum ComponentType {
 	RACK
 }
 
+const CONDITIONS: Array[String] = ["new", "refurbished", "used"]
+
 @export var id: String = ""
 @export var display_name: String = ""
 @export var component_type: ComponentType = ComponentType.CPU

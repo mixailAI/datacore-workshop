@@ -9,6 +9,7 @@ display_name = "Quantum SSD 1 TB"
 component_type = 3
 brand_stub = "Axiom"
 price = 145
+condition = "used"
 form_factor = "M.2"
 power_watts = 7
 storage_gb = 1024

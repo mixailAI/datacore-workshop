@@ -9,6 +9,7 @@ display_name = "Flow 120 Cooler"
 component_type = 8
 brand_stub = "Cold Current"
 price = 90
+condition = "used"
 socket = "S1"
 power_watts = 12
 cooling_capacity_watts = 150

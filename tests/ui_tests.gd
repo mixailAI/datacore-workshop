@@ -1,6 +1,7 @@
 extends Node
 
 const OrderDataScript = preload("res://scripts/data/order_data.gd")
+const ComponentDataScript = preload("res://scripts/data/component_data.gd")
 
 func _ready() -> void:
 	var original_locale: String = LocaleManager.locale
@@ -235,12 +236,29 @@ func _ready() -> void:
 	shop_search.text = "cpu_helios"
 	game.call("_refresh_shop_results", "")
 	assert(game.get("shop_results").get_child_count() == 1, "Supplier search must filter catalog entries by component ID")
+	var supplier_details: VBoxContainer = game.get("shop_results").get_child(0).get_child(0).get_child(1)
+	var cpu_helios: ComponentDataScript = ComponentDatabase.get_component("cpu_helios")
+	assert(
+		(supplier_details.get_child(1) as Label).text.contains(LocaleManager.text("condition_refurbished")),
+		"Supplier cards must expose the component condition"
+	)
+	assert(
+		(supplier_details.get_child(2) as Label).text ==
+		LocaleManager.text("shop_market_price") % [EconomyManager.current_price("cpu_helios"), cpu_helios.price],
+		"Supplier cards must show the exact current and base prices"
+	)
+	var supplier_buy_buttons: Array[Node] = game.get("shop_results").find_children("*", "Button", true, false)
+	assert(
+		supplier_buy_buttons.size() == 1 and
+		(supplier_buy_buttons[0] as Button).text == LocaleManager.text("shop_buy") % EconomyManager.current_price("cpu_helios"),
+		"Supplier purchase buttons must use the current market price"
+	)
 	GameState.money = 10000
 	var purchase_balance: int = GameState.money
 	game.call("_purchase", "cpu_helios")
 	assert(GameState.money < purchase_balance, "Buying a filtered supplier item must charge the player")
 	assert((game.get("shop_search") as LineEdit).text == "cpu_helios", "Purchases must preserve the current supplier search")
-	var card_stock: Label = game.get("shop_results").get_child(0).get_child(0).get_child(1).get_child(2)
+	var card_stock: Label = game.get("shop_results").get_child(0).get_child(0).get_child(1).get_child(3)
 	assert(card_stock.text.ends_with("1"), "Supplier card stock must refresh immediately after purchase")
 	var category_picker: OptionButton = game.get("shop_category")
 	category_picker.select(2)

@@ -9,4 +9,5 @@ display_name = "Grid 650 PSU"
 component_type = 6
 brand_stub = "Volt Core"
 price = 220
+condition = "refurbished"
 power_watts = 650

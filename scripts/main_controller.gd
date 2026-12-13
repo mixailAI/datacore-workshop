@@ -1621,9 +1621,11 @@ func _refresh_shop_results(_query: String) -> void:
 			continue
 		matches.append(component)
 	matches.sort_custom(func(a: ComponentDataScript, b: ComponentDataScript) -> bool:
-		if a.price == b.price:
+		var a_price: int = EconomyManager.price_for(a)
+		var b_price: int = EconomyManager.price_for(b)
+		if a_price == b_price:
 			return a.display_name.naturalcasecmp_to(b.display_name) < 0
-		return a.price < b.price
+		return a_price < b_price
 	)
 	var visible_count: int = mini(matches.size(), shop_visible_limit)
 	shop_summary.text = LocaleManager.text("shop_results") % [matches.size(), visible_count]
@@ -1661,10 +1663,18 @@ func _add_shop_component_card(component: ComponentDataScript, compact_layout: bo
 	item_name.add_theme_color_override("font_color", Color(0.84, 0.93, 0.98))
 	details.add_child(item_name)
 	var item_specs: Label = Label.new()
-	item_specs.text = _component_detail(component)
+	item_specs.text = "%s  /  %s" % [
+		_component_detail(component), LocaleManager.text("condition_" + component.condition)
+	]
 	item_specs.add_theme_font_size_override("font_size", 11)
 	item_specs.add_theme_color_override("font_color", Color(0.43, 0.61, 0.71))
 	details.add_child(item_specs)
+	var current_price: int = EconomyManager.price_for(component)
+	var market_price: Label = Label.new()
+	market_price.text = LocaleManager.text("shop_market_price") % [current_price, component.price]
+	market_price.add_theme_font_size_override("font_size", 11)
+	market_price.add_theme_color_override("font_color", Color(0.62, 0.78, 0.85))
+	details.add_child(market_price)
 	var owned_count: int = int(GameState.cable_inventory.get(component.id, 0)) if component.component_type == ComponentDataScript.ComponentType.CABLE else int(GameState.inventory.get(component.id, 0))
 	var stock: Label = Label.new()
 	stock.text = LocaleManager.text("shop_in_stock") % owned_count
@@ -1680,7 +1690,7 @@ func _add_shop_component_card(component: ComponentDataScript, compact_layout: bo
 		license_hint.add_theme_color_override("font_color", Color(0.9, 0.68, 0.35))
 		details.add_child(license_hint)
 	var button: Button = Button.new()
-	button.text = LocaleManager.text("license_required") if license_locked else LocaleManager.text("shop_buy") % component.price
+	button.text = LocaleManager.text("license_required") if license_locked else LocaleManager.text("shop_buy") % current_price
 	button.custom_minimum_size = Vector2(0.0 if compact_layout else 146.0, 48.0 if compact_layout else 42.0)
 	if license_locked:
 		button.pressed.connect(_open_license_panel)
@@ -1802,7 +1812,11 @@ func _purchase(component_id: String) -> void:
 	if component == null:
 		_set_status(LocaleManager.text("purchase_component_missing"))
 		return
-	if GameState.contract_accepted and not OrderManager.can_purchase(component.price):
+	var current_price: int = EconomyManager.price_for(component)
+	if current_price < 0:
+		_set_status(LocaleManager.text("purchase_failed"))
+		return
+	if GameState.contract_accepted and not OrderManager.can_purchase(current_price):
 		_set_status(LocaleManager.text("contract_budget_exceeded"))
 		return
 	if not EconomyManager.purchase(component_id):

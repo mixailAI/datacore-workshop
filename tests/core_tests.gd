@@ -67,6 +67,24 @@ func _ready() -> void:
 	build.fasteners_installed = 8
 	var result: Dictionary = CompatibilityEngineScript.validate(build, ComponentDatabase)
 	assert(result["valid"], "The reference build must be compatible: %s" % [result["errors"]])
+	var original_market_day: int = GameState.workdays_elapsed
+	var market_fixture: ComponentDataScript = ComponentDataScript.new()
+	market_fixture.id = "market_test_processor"
+	market_fixture.price = 10000
+	var first_market_price: int = EconomyManager.price_for(market_fixture)
+	assert(first_market_price == EconomyManager.price_for(market_fixture), "Market pricing must remain stable during a workday")
+	var observed_market_prices: Dictionary = {}
+	for day_offset: int in range(EconomyManager.MARKET_PRICE_DELTAS.size()):
+		GameState.workdays_elapsed = original_market_day + day_offset
+		observed_market_prices[EconomyManager.price_for(market_fixture)] = true
+	assert(observed_market_prices.size() > 1, "Market prices must vary between workdays")
+	GameState.workdays_elapsed = original_market_day
+	market_fixture.condition = "used"
+	assert(
+		EconomyManager.price_for(market_fixture) < first_market_price,
+		"Used equipment must cost less than the same new part at the same market time"
+	)
+	GameState.workdays_elapsed = original_market_day
 
 	var motherboard: ComponentDataScript = ComponentDatabase.get_component("board_nova")
 	motherboard.socket = "WRONG_SOCKET"
@@ -109,7 +127,10 @@ func _ready() -> void:
 	assert(not EconomyManager.purchase(gpu_component.id), "Unlicensed components must not be purchasable")
 	assert(EconomyManager.purchase_license("accelerator_integration"), "Eligible operators must be able to acquire the accelerator license")
 	assert(LicenseManager.is_component_allowed(gpu_component), "Acquiring a license must unlock its component categories")
+	var gpu_price: int = EconomyManager.current_price(gpu_component.id)
+	var money_before_gpu_purchase: int = GameState.money
 	assert(EconomyManager.purchase(gpu_component.id), "Licensed components must become purchasable")
+	assert(GameState.money == money_before_gpu_purchase - gpu_price, "Component purchases must charge the current market price")
 	assert(GameState.remove_inventory(gpu_component.id), "License purchase test must restore its purchased component")
 	GameState.owned_licenses = original_licenses
 	GameState.money = original_license_money
