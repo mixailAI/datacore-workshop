@@ -100,17 +100,27 @@ func _ready() -> void:
 	var contract_selectors: Array[Node] = game.get("panel_content").find_children("*", "OptionButton", true, false)
 	assert(contract_selectors.size() == 1, "Order terminal must display its contract selector")
 	assert(game.get("panel_content").find_children("*", "ProgressBar", true, false).size() == 1, "Order terminal must visualize progress toward the next client rank")
-	var ai_contract_index: int = -1
+	assert(
+		(contract_selectors[0] as OptionButton).item_count <= OrderManager.OFFER_COUNT + 4,
+		"Contract selector must show the rotating offers, current contract, and only a small locked preview"
+	)
+	var rotation_hint_found: bool = false
+	for rotation_label: Node in game.get("panel_content").find_children("*", "Label", true, false):
+		if (rotation_label as Label).text == LocaleManager.text("contract_rotation_hint") % OrderManager.days_until_offer_rotation():
+			rotation_hint_found = true
+	assert(rotation_hint_found, "Order terminal must show when the offer board refreshes")
+	var locked_contract_index: int = -1
 	for index: int in range((contract_selectors[0] as OptionButton).item_count):
-		if str((contract_selectors[0] as OptionButton).get_item_metadata(index)) == "ai_inference_002":
-			ai_contract_index = index
+		if (contract_selectors[0] as OptionButton).is_item_disabled(index):
+			locked_contract_index = index
 			break
-	assert(ai_contract_index >= 0 and (contract_selectors[0] as OptionButton).is_item_disabled(ai_contract_index), "Advanced work order must appear locked before its level requirement")
-	var ai_order: OrderDataScript = OrderManager.get_order("ai_inference_002")
+	assert(locked_contract_index >= 0, "The contract board must preview locked future work")
+	var locked_order_id: String = str((contract_selectors[0] as OptionButton).get_item_metadata(locked_contract_index))
+	var locked_order: OrderDataScript = OrderManager.get_order(locked_order_id)
 	var lock_label: String = LocaleManager.text("order_locked") % [
-		OrderManager.required_level(ai_order), OrderManager.required_reputation(ai_order)
+		OrderManager.required_level(locked_order), OrderManager.required_reputation(locked_order)
 	]
-	assert((contract_selectors[0] as OptionButton).get_item_text(ai_contract_index).contains(lock_label), "Locked contracts must show both level and reputation requirements")
+	assert((contract_selectors[0] as OptionButton).get_item_text(locked_contract_index).contains(lock_label), "Locked previews must show both level and reputation requirements")
 	game.call("_close_panel")
 	var available_order: OrderDataScript = OrderManager.get_order(GameState.active_order_id)
 	game.call("_accept_contract", available_order.id)

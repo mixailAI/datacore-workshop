@@ -85,6 +85,41 @@ func _ready() -> void:
 		"Used equipment must cost less than the same new part at the same market time"
 	)
 	GameState.workdays_elapsed = original_market_day
+	var original_offer_level: int = GameState.level
+	var original_offer_reputation: int = GameState.reputation
+	var original_offer_order_id: String = GameState.active_order_id
+	var original_offer_contract_accepted: bool = GameState.contract_accepted
+	GameState.level = 30
+	GameState.reputation = 100
+	var initial_offers: Array[OrderDataScript] = OrderManager.get_rotating_offers()
+	assert(initial_offers.size() == OrderManager.OFFER_COUNT, "The contract board must display a bounded set of rotating offers")
+	var initial_offer_ids: Array[String] = []
+	for offer: OrderDataScript in initial_offers:
+		initial_offer_ids.append(offer.id)
+		assert(OrderManager.is_unlocked(offer.id), "Rotating offers must meet the current level and reputation requirements")
+	GameState.workdays_elapsed = original_market_day + 2
+	var same_cycle_offers: Array[OrderDataScript] = OrderManager.get_rotating_offers()
+	assert(same_cycle_offers[0].id == initial_offer_ids[0], "Contract offers must remain stable within a rotation period")
+	GameState.workdays_elapsed = original_market_day + 3
+	var next_cycle_offers: Array[OrderDataScript] = OrderManager.get_rotating_offers()
+	assert(next_cycle_offers[0].id != initial_offer_ids[0], "The contract board must rotate after its configured workday interval")
+	assert(
+		not next_cycle_offers.any(func(offer: OrderDataScript) -> bool: return offer.id == initial_offer_ids[0]),
+		"The first offer must leave the featured set when the full catalog is larger than the board"
+	)
+	GameState.active_order_id = initial_offer_ids[0]
+	GameState.contract_accepted = true
+	var retained_contract_is_listed: bool = false
+	for board_order: OrderDataScript in OrderManager.get_board_orders():
+		if board_order.id == GameState.active_order_id:
+			retained_contract_is_listed = true
+			break
+	assert(retained_contract_is_listed, "An accepted contract must remain visible after the offer board rotates")
+	GameState.active_order_id = original_offer_order_id
+	GameState.contract_accepted = original_offer_contract_accepted
+	GameState.workdays_elapsed = original_market_day
+	GameState.level = original_offer_level
+	GameState.reputation = original_offer_reputation
 
 	var motherboard: ComponentDataScript = ComponentDatabase.get_component("board_nova")
 	motherboard.socket = "WRONG_SOCKET"

@@ -5,6 +5,8 @@ const OrderDataScript = preload("res://scripts/data/order_data.gd")
 const ServerBuildScript = preload("res://scripts/data/server_build.gd")
 const CompatibilityEngineScript = preload("res://scripts/systems/compatibility_engine.gd")
 const FacilitySimulationScript = preload("res://scripts/systems/facility_simulation.gd")
+const OFFER_COUNT: int = 5
+const ROTATION_PERIOD_DAYS: int = 3
 
 var orders: Dictionary = {}
 
@@ -66,6 +68,55 @@ func is_unlocked(order_id: String) -> bool:
 	if order == null:
 		return false
 	return GameState.level >= required_level(order) and GameState.reputation >= order.min_reputation
+
+func get_rotating_offers() -> Array[OrderDataScript]:
+	var eligible_orders: Array[OrderDataScript] = []
+	for order: OrderDataScript in orders.values():
+		if is_unlocked(order.id):
+			eligible_orders.append(order)
+	eligible_orders.sort_custom(func(a: OrderDataScript, b: OrderDataScript) -> bool:
+		if a.difficulty != b.difficulty:
+			return a.difficulty < b.difficulty
+		return a.id < b.id
+	)
+	var offers: Array[OrderDataScript] = []
+	if eligible_orders.is_empty():
+		return offers
+	var rotation_index: int = int(GameState.workdays_elapsed / ROTATION_PERIOD_DAYS)
+	var start_index: int = posmod(rotation_index, eligible_orders.size())
+	var offer_count: int = mini(OFFER_COUNT, eligible_orders.size())
+	for index: int in range(offer_count):
+		offers.append(eligible_orders[(start_index + index) % eligible_orders.size()])
+	return offers
+
+func get_board_orders() -> Array[OrderDataScript]:
+	var board_orders: Array[OrderDataScript] = get_rotating_offers()
+	var included_ids: Dictionary = {}
+	for order: OrderDataScript in board_orders:
+		included_ids[order.id] = true
+	var active_order: OrderDataScript = get_order(GameState.active_order_id)
+	if active_order != null and not included_ids.has(active_order.id):
+		board_orders.append(active_order)
+		included_ids[active_order.id] = true
+	var locked_orders: Array[OrderDataScript] = []
+	for order: OrderDataScript in orders.values():
+		if not is_unlocked(order.id):
+			locked_orders.append(order)
+	locked_orders.sort_custom(func(a: OrderDataScript, b: OrderDataScript) -> bool:
+		if required_level(a) != required_level(b):
+			return required_level(a) < required_level(b)
+		if a.min_reputation != b.min_reputation:
+			return a.min_reputation < b.min_reputation
+		return a.id < b.id
+	)
+	var preview_count: int = mini(3, locked_orders.size())
+	for index: int in range(preview_count):
+		if not included_ids.has(locked_orders[index].id):
+			board_orders.append(locked_orders[index])
+	return board_orders
+
+func days_until_offer_rotation() -> int:
+	return ROTATION_PERIOD_DAYS - posmod(GameState.workdays_elapsed, ROTATION_PERIOD_DAYS)
 
 func required_reputation(order: OrderDataScript) -> int:
 	return order.min_reputation if order != null else 2147483647

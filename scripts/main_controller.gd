@@ -2443,8 +2443,15 @@ func _deliver_to_client() -> void:
 	_open_panel("client")
 
 func _show_order() -> void:
-	if OrderManager.get_order(GameState.active_order_id) == null:
-		OrderManager.select_order(ORDER_ID)
+	var rotating_offers: Array[OrderDataScript] = OrderManager.get_rotating_offers()
+	if not GameState.contract_accepted and not rotating_offers.is_empty():
+		var active_order_is_offered: bool = false
+		for offer: OrderDataScript in rotating_offers:
+			if offer.id == GameState.active_order_id:
+				active_order_is_offered = true
+				break
+		if not active_order_is_offered:
+			OrderManager.select_order(rotating_offers[0].id)
 	_add_title(LocaleManager.text("orders_title"))
 	var rank_summary: Label = Label.new()
 	rank_summary.text = _client_rank_summary()
@@ -2459,12 +2466,17 @@ func _show_order() -> void:
 	selector_label.custom_minimum_size.x = 220.0
 	selector_label.add_theme_color_override("font_color", Color(0.48, 0.69, 0.8))
 	selector_row.add_child(selector_label)
+	var rotation_hint: Label = Label.new()
+	rotation_hint.text = LocaleManager.text("contract_rotation_hint") % OrderManager.days_until_offer_rotation()
+	rotation_hint.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	rotation_hint.add_theme_color_override("font_color", Color(0.48, 0.69, 0.8))
+	panel_content.add_child(rotation_hint)
 	var contracts: OptionButton = OptionButton.new()
 	contracts.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	selector_row.add_child(contracts)
 	var selected_index: int = 0
 	var contract_index: int = 0
-	for available_order: OrderDataScript in OrderManager.orders.values():
+	for available_order: OrderDataScript in OrderManager.get_board_orders():
 		var unlocked: bool = OrderManager.is_unlocked(available_order.id)
 		var contract_label: String = "%s  /  %s" % [available_order.title, available_order.client_name]
 		if not unlocked:

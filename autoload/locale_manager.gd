@@ -234,6 +234,7 @@ const STRINGS: Dictionary = {
 	"install_rack": ["УСТАНОВИТЬ СЕРВЕР В СТОЙКУ", "INSTALL SERVER IN RACK"],
 	"orders_title": ["Контракты и техническое задание", "Contracts and work orders"],
 	"available_contracts": ["ДОСТУПНЫЕ КОНТРАКТЫ", "AVAILABLE CONTRACTS"],
+	"contract_rotation_hint": ["Новые предложения появятся через %s раб. дн.", "New offers arrive in %s workdays"],
 	"order_locked": ["Откроется: уровень %s / репутация %s", "Unlocks at level %s / reputation %s"],
 	"no_contracts": ["Нет доступных контрактов.", "No contracts available."],
 	"accept_contract": ["ПРИНЯТЬ КОНТРАКТ  /  %s", "ACCEPT CONTRACT  /  %s"],
