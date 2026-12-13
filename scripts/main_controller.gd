@@ -1735,6 +1735,9 @@ func _purchase(component_id: String) -> void:
 	if component == null:
 		_set_status("Покупка не выполнена: компонент отсутствует в каталоге.")
 		return
+	if GameState.contract_accepted and not OrderManager.can_purchase(component.price):
+		_set_status(LocaleManager.text("contract_budget_exceeded"))
+		return
 	if not EconomyManager.purchase(component_id):
 		_set_status("Покупка не выполнена: недостаточно средств или неизвестная деталь.")
 		return
@@ -2217,6 +2220,8 @@ func _show_client_dialogue() -> void:
 		dialogue.text = LocaleManager.text("client_delivered")
 	elif order == null:
 		dialogue.text = LocaleManager.text("client_no_order")
+	elif not GameState.contract_accepted:
+		dialogue.text = LocaleManager.text("client_offer_available") % [order.client_name, order.title]
 	else:
 		dialogue.text = LocaleManager.text("client_welcome") % [order.client_name, order.title]
 	panel_content.add_child(dialogue)
@@ -2238,7 +2243,7 @@ func _show_client_dialogue() -> void:
 	var handoff_button: Button = Button.new()
 	handoff_button.text = LocaleManager.text("client_deliver")
 	handoff_button.custom_minimum_size.y = 52.0
-	handoff_button.disabled = order == null or client_delivery_complete
+	handoff_button.disabled = order == null or not GameState.contract_accepted or client_delivery_complete
 	handoff_button.pressed.connect(_deliver_to_client)
 	action_column.add_child(handoff_button)
 	_add_button(LocaleManager.text("client_leave"), _close_panel)
@@ -2247,6 +2252,10 @@ func _deliver_to_client() -> void:
 	var order: OrderDataScript = OrderManager.get_order(GameState.active_order_id)
 	if order == null:
 		_set_status(LocaleManager.text("client_no_order"))
+		_open_panel("client")
+		return
+	if not GameState.contract_accepted:
+		_set_status(LocaleManager.text("client_contract_not_accepted"))
 		_open_panel("client")
 		return
 	if not diagnostics_passed:
@@ -2264,6 +2273,7 @@ func _deliver_to_client() -> void:
 		return
 	client_delivery_complete = true
 	diagnostics_passed = false
+	_refresh_client_nameplate()
 	_set_status(LocaleManager.text("client_delivered_status") + order.client_name)
 	_refresh_hud()
 	_open_panel("client")
@@ -2291,6 +2301,7 @@ func _show_order() -> void:
 			selected_index = contract_index
 		contract_index += 1
 	contracts.select(selected_index)
+	contracts.disabled = GameState.contract_accepted
 	contracts.item_selected.connect(_select_contract.bind(contracts))
 
 	var order: OrderDataScript = OrderManager.get_order(GameState.active_order_id)
@@ -2319,12 +2330,26 @@ func _show_order() -> void:
 	card.add_theme_stylebox_override("panel", _style_box(Color(0.04, 0.07, 0.1), Color(0.12, 0.26, 0.35), 1, 10))
 	panel_content.add_child(card)
 	card.add_child(details)
-	_add_button(LocaleManager.text("accept_contract") % order.title, func() -> void:
-		OrderManager.select_order(order.id)
-		client_delivery_complete = false
-		_refresh_client_nameplate()
-		_set_status(LocaleManager.text("contract_accepted") + order.title)
-	)
+	if GameState.contract_accepted:
+		var contract_progress: Label = Label.new()
+		contract_progress.text = LocaleManager.text("contract_progress") % [
+			GameState.contract_days_remaining, GameState.contract_budget_spent, order.budget
+		]
+		contract_progress.add_theme_color_override("font_color", Color(0.55, 0.92, 0.73))
+		panel_content.add_child(contract_progress)
+		var active_label: Label = Label.new()
+		active_label.text = LocaleManager.text("contract_active") + "  /  " + order.title
+		active_label.add_theme_color_override("font_color", Color(0.55, 0.92, 0.73))
+		panel_content.add_child(active_label)
+		var end_day_button: Button = Button.new()
+		end_day_button.text = LocaleManager.text("end_workday")
+		end_day_button.custom_minimum_size.y = 44.0
+		end_day_button.pressed.connect(_end_workday)
+		panel_content.add_child(end_day_button)
+	else:
+		_add_button(LocaleManager.text("accept_contract") % order.title, func() -> void:
+			_accept_contract(order.id)
+		)
 	_add_button(LocaleManager.text("submit_server"), _submit_order)
 	var save_row: HBoxContainer = HBoxContainer.new()
 	panel_content.add_child(save_row)
@@ -2341,12 +2366,36 @@ func _show_order() -> void:
 	_add_button("Закрыть", _close_panel)
 
 func _select_contract(index: int, contracts: OptionButton) -> void:
+	if GameState.contract_accepted:
+		return
 	var order_id: String = str(contracts.get_item_metadata(index))
 	if order_id != "":
 		OrderManager.select_order(order_id)
 		client_delivery_complete = false
 		_refresh_client_nameplate()
 		_open_panel("orders")
+
+func _accept_contract(order_id: String) -> void:
+	if not OrderManager.accept_order(order_id):
+		_set_status(LocaleManager.text("contract_accept_failed"))
+		return
+	client_delivery_complete = false
+	_refresh_client_nameplate()
+	_set_status(LocaleManager.text("contract_accepted") + OrderManager.get_order(order_id).title)
+	_open_panel("orders")
+
+func _end_workday() -> void:
+	var result: Dictionary = OrderManager.advance_workday()
+	if not result["success"]:
+		_set_status(str(result["reason"]))
+	elif result["expired"]:
+		client_delivery_complete = false
+		diagnostics_passed = false
+		_refresh_client_nameplate()
+		_set_status(LocaleManager.text("contract_expired") % str(result["order_id"]))
+	else:
+		_set_status(LocaleManager.text("contract_day_advanced") % int(result["days_remaining"]))
+	_open_panel("orders")
 
 func _refresh_client_nameplate() -> void:
 	if client_nameplate == null:
@@ -2374,6 +2423,7 @@ func _submit_order() -> void:
 	if OrderManager.complete_order():
 		_set_status("Заказ выполнен! Получено %s cr." % result["reward"])
 		diagnostics_passed = false
+		_refresh_client_nameplate()
 		_refresh_hud()
 	else:
 		_set_status("Не удалось завершить заказ.")

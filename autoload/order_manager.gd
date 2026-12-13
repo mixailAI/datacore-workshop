@@ -55,10 +55,65 @@ func _load_order(resource_path: String) -> void:
 func get_order(order_id: String) -> OrderDataScript:
 	return orders.get(order_id) as OrderDataScript
 
-func select_order(order_id: String) -> void:
-	if orders.has(order_id):
-		GameState.active_order_id = order_id
-		EventBus.order_selected.emit(order_id)
+func select_order(order_id: String) -> bool:
+	if not orders.has(order_id):
+		return false
+	if GameState.contract_accepted and GameState.active_order_id != order_id:
+		return false
+	GameState.active_order_id = order_id
+	EventBus.order_selected.emit(order_id)
+	return true
+
+func accept_order(order_id: String) -> bool:
+	var order: OrderDataScript = get_order(order_id)
+	if order == null or GameState.contract_accepted:
+		return false
+	GameState.active_order_id = order_id
+	GameState.contract_accepted = true
+	GameState.contract_days_remaining = order.deadline_days
+	GameState.contract_budget_spent = 0
+	EventBus.order_selected.emit(order_id)
+	EventBus.order_accepted.emit(order_id)
+	return true
+
+func can_purchase(amount: int) -> bool:
+	if amount < 0:
+		return false
+	if not GameState.contract_accepted:
+		return true
+	var order: OrderDataScript = get_order(GameState.active_order_id)
+	return order != null and GameState.contract_budget_spent + amount <= order.budget
+
+func record_purchase(amount: int) -> bool:
+	if amount < 0 or not can_purchase(amount):
+		return false
+	if GameState.contract_accepted:
+		GameState.contract_budget_spent += amount
+	return true
+
+func advance_workday() -> Dictionary:
+	if not GameState.contract_accepted:
+		return {"success": false, "expired": false, "reason": "No accepted contract"}
+	if GameState.contract_days_remaining <= 0:
+		return {"success": false, "expired": false, "reason": "Contract deadline is invalid"}
+	GameState.contract_days_remaining -= 1
+	if GameState.contract_days_remaining > 0:
+		return {
+			"success": true,
+			"expired": false,
+			"days_remaining": GameState.contract_days_remaining
+		}
+	var expired_id: String = GameState.active_order_id
+	GameState.reputation = maxi(0, GameState.reputation - 5)
+	_clear_active_contract()
+	EventBus.order_expired.emit(expired_id)
+	return {"success": true, "expired": true, "order_id": expired_id}
+
+func _clear_active_contract() -> void:
+	GameState.active_order_id = ""
+	GameState.contract_accepted = false
+	GameState.contract_days_remaining = 0
+	GameState.contract_budget_spent = 0
 
 func evaluate(build: ServerBuildScript) -> Dictionary:
 	var order: OrderDataScript = get_order(GameState.active_order_id)
@@ -100,14 +155,18 @@ func evaluate(build: ServerBuildScript) -> Dictionary:
 	return {"success": true, "reason": "Requirements verified", "reward": order.reward}
 
 func complete_order() -> bool:
+	if not GameState.contract_accepted or GameState.contract_days_remaining <= 0:
+		return false
 	var result: Dictionary = evaluate(GameState.server_build)
 	if not result["success"]:
 		return false
 	var order: OrderDataScript = get_order(GameState.active_order_id)
+	if GameState.contract_budget_spent > order.budget:
+		return false
 	GameState.money += int(result["reward"])
 	GameState.reputation += order.reputation_reward
 	GameState.xp += order.xp_reward
 	GameState.level = 1 + int(GameState.xp / 500)
 	EventBus.order_completed.emit(int(result["reward"]))
-	GameState.active_order_id = ""
+	_clear_active_contract()
 	return true

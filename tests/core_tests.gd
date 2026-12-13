@@ -120,6 +120,70 @@ func _ready() -> void:
 	assert(CableManager.network_connected(), "Network cable state should be connected")
 	CableManager.remove_connection(GameState.cable_connections.size() - 1)
 
+	var original_contract_state: Dictionary = {
+		"order_id": GameState.active_order_id,
+		"accepted": GameState.contract_accepted,
+		"days": GameState.contract_days_remaining,
+		"spent": GameState.contract_budget_spent,
+		"reputation": GameState.reputation
+	}
+	GameState.active_order_id = ""
+	GameState.contract_accepted = false
+	GameState.contract_days_remaining = 0
+	GameState.contract_budget_spent = 0
+	assert(OrderManager.accept_order("ai_inference_002"), "A valid work order must be accepted")
+	assert(GameState.contract_days_remaining == OrderManager.get_order("ai_inference_002").deadline_days, "Accepted work order must initialize its deadline")
+	assert(OrderManager.can_purchase(11500), "Purchases within the active work order budget must be allowed")
+	assert(not OrderManager.can_purchase(11501), "Purchases above the active work order budget must be rejected")
+	assert(OrderManager.record_purchase(500), "Allowed contract purchases must update budget usage")
+	assert(GameState.contract_budget_spent == 500, "Contract purchase budget must be tracked")
+	assert(not OrderManager.select_order("edge_media_001"), "An accepted contract cannot be replaced from the selector")
+	var saved_money: int = GameState.money
+	var saved_inventory: Dictionary = GameState.inventory.duplicate(true)
+	GameState.money = 200000
+	GameState.contract_budget_spent = OrderManager.get_order("ai_inference_002").budget
+	assert(not EconomyManager.purchase("cpu_helios"), "Purchasing beyond the accepted contract budget must fail")
+	assert(GameState.money == 200000 and GameState.inventory == saved_inventory, "Rejected over-budget purchase must not change balance or inventory")
+	GameState.money = saved_money
+	GameState.inventory = saved_inventory
+	GameState.contract_budget_spent = 500
+	var workday_result: Dictionary = OrderManager.advance_workday()
+	assert(workday_result["success"] and not workday_result["expired"], "Ending a workday must advance an unexpired contract")
+	GameState.contract_days_remaining = 1
+	var expiry_result: Dictionary = OrderManager.advance_workday()
+	assert(expiry_result["success"] and expiry_result["expired"], "Contract must expire when its final day ends")
+	assert(not GameState.contract_accepted and GameState.active_order_id.is_empty(), "Expired contract must be cleared")
+	assert(GameState.reputation == maxi(0, int(original_contract_state["reputation"]) - 5), "Expired contract must apply the reputation penalty")
+	GameState.active_order_id = original_contract_state["order_id"]
+	GameState.contract_accepted = original_contract_state["accepted"]
+	GameState.contract_days_remaining = original_contract_state["days"]
+	GameState.contract_budget_spent = original_contract_state["spent"]
+	GameState.reputation = original_contract_state["reputation"]
+	var saved_build_before_completion: ServerBuildScript = GameState.server_build.duplicate(true) as ServerBuildScript
+	var saved_money_before_completion: int = GameState.money
+	var saved_xp_before_completion: int = GameState.xp
+	var saved_level_before_completion: int = GameState.level
+	var saved_reputation_before_completion: int = GameState.reputation
+	GameState.contract_accepted = false
+	GameState.contract_days_remaining = 0
+	GameState.contract_budget_spent = 0
+	ai_build.parts["psu"] = "psu_grid1600"
+	GameState.server_build = ai_build
+	assert(OrderManager.accept_order("ai_inference_002"), "A second valid contract must be accepted for completion testing")
+	var completion_order: OrderDataScript = OrderManager.get_order("ai_inference_002")
+	assert(OrderManager.complete_order(), "A valid accepted contract must complete successfully")
+	assert(GameState.money == saved_money_before_completion + completion_order.reward, "Successful contract completion must pay its reward")
+	assert(not GameState.contract_accepted and GameState.active_order_id.is_empty(), "Completed contract must be cleared")
+	GameState.server_build = saved_build_before_completion
+	GameState.money = saved_money_before_completion
+	GameState.xp = saved_xp_before_completion
+	GameState.level = saved_level_before_completion
+	GameState.reputation = saved_reputation_before_completion
+	GameState.active_order_id = original_contract_state["order_id"]
+	GameState.contract_accepted = original_contract_state["accepted"]
+	GameState.contract_days_remaining = original_contract_state["days"]
+	GameState.contract_budget_spent = original_contract_state["spent"]
+
 	GameState.rack_servers.clear()
 	GameState.rack_used_u = 0
 	assert(GameState.rack_capacity_u >= 24, "Rack capacity must support at least 24 U")
@@ -140,8 +204,9 @@ func _ready() -> void:
 	assert(not EconomyManager.purchase("cpu_helios"), "Purchase must fail with insufficient funds")
 	assert(GameState.money == 0, "Failed purchase must not change balance")
 	var valid_save: Dictionary = {
-		"version": 1, "money": 0, "xp": 0, "level": 1, "reputation": 0,
-		"inventory": {}, "active_order_id": "", "server_build": {},
+		"version": 2, "money": 0, "xp": 0, "level": 1, "reputation": 0,
+		"inventory": {}, "active_order_id": "", "contract_accepted": false,
+		"contract_days_remaining": 0, "contract_budget_spent": 0, "server_build": {},
 		"thermal_paste_applied": false, "fasteners_installed": 0, "assembly_steps": [],
 		"thermal_paste": 0, "game_mode": int(GameState.game_mode), "sandbox_mode": false,
 		"cable_inventory": {}, "cable_connections": [], "rack_used_u": 0, "rack_servers": []
@@ -153,6 +218,17 @@ func _ready() -> void:
 	assert(SaveManager._validate_counts({"cpu_helios": 0}, false) != "", "Zero inventory quantities must be rejected")
 	assert(SaveManager._validate_counts({"missing_component": 1}, false) != "", "Unknown inventory component IDs must be rejected")
 	assert(SaveManager._validate_save({"version": 1}) != "", "Incomplete save data must be rejected before loading")
+	var legacy_save: Dictionary = valid_save.duplicate(true)
+	legacy_save["version"] = 1
+	legacy_save.erase("contract_accepted")
+	legacy_save.erase("contract_days_remaining")
+	legacy_save.erase("contract_budget_spent")
+	var migrated_save: Dictionary = SaveManager._migrate_save(legacy_save)
+	assert(SaveManager._validate_save(migrated_save).is_empty(), "Version 1 saves must migrate to the current contract schema")
+	legacy_save["active_order_id"] = "edge_media_001"
+	migrated_save = SaveManager._migrate_save(legacy_save)
+	assert(migrated_save["contract_accepted"] and migrated_save["contract_days_remaining"] == OrderManager.get_order("edge_media_001").deadline_days, "Legacy active work orders must migrate with their original deadline")
+	assert(SaveManager._validate_save(migrated_save).is_empty(), "Migrated active work orders must remain valid")
 	assert(GameState.money == 0, "Save validation must not mutate player state")
 	GameState.money = original_money
 

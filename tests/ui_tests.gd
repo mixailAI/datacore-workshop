@@ -1,5 +1,7 @@
 extends Node
 
+const OrderDataScript = preload("res://scripts/data/order_data.gd")
+
 func _ready() -> void:
 	var original_locale: String = LocaleManager.locale
 	var original_theme: String = LocaleManager.room_theme
@@ -14,11 +16,43 @@ func _ready() -> void:
 	var game: Node3D = load("res://scenes/main.tscn").instantiate()
 	add_child(game)
 	await get_tree().process_frame
+	var original_order_id: String = GameState.active_order_id
+	var original_contract_accepted: bool = GameState.contract_accepted
+	var original_contract_days: int = GameState.contract_days_remaining
+	var original_contract_spent: int = GameState.contract_budget_spent
+	var original_reputation: int = GameState.reputation
+	GameState.contract_accepted = false
+	GameState.contract_days_remaining = 0
+	GameState.contract_budget_spent = 0
 	game.call("_on_station_interacted", "client")
 	assert(game.get("active_panel") == "client", "Interacting with the customer station must open its dialogue")
 	var client_content: VBoxContainer = game.get("panel_content")
 	assert(client_content.get_child(1).text.contains(OrderManager.get_order(GameState.active_order_id).client_name), "Client dialogue must name the active contract customer")
+	var client_buttons: Array[Node] = client_content.find_children("*", "Button", true, false)
+	var handoff_button_found: bool = false
+	for client_button: Node in client_buttons:
+		if (client_button as Button).text == LocaleManager.text("client_deliver"):
+			handoff_button_found = true
+			assert((client_button as Button).disabled, "Customer handoff must be disabled until a contract is accepted")
+	assert(handoff_button_found, "Customer handoff action must be present in the dialogue")
 	game.call("_close_panel")
+	GameState.contract_accepted = false
+	GameState.contract_days_remaining = 0
+	GameState.contract_budget_spent = 0
+	assert(OrderManager.select_order("edge_media_001"), "UI contract test must select a known contract")
+	var available_order: OrderDataScript = OrderManager.get_order(GameState.active_order_id)
+	game.call("_accept_contract", available_order.id)
+	assert(GameState.contract_accepted, "Accepting a contract from the terminal must activate it")
+	assert(GameState.contract_days_remaining == available_order.deadline_days, "Accepted contract must show its configured deadline")
+	var accepted_days: int = GameState.contract_days_remaining
+	game.call("_end_workday")
+	assert(GameState.contract_days_remaining == accepted_days - 1, "Ending a workday must update the visible contract deadline")
+	GameState.active_order_id = original_order_id
+	GameState.contract_accepted = original_contract_accepted
+	GameState.contract_days_remaining = original_contract_days
+	GameState.contract_budget_spent = original_contract_spent
+	GameState.reputation = original_reputation
+	game.call("_refresh_client_nameplate")
 	game.call("_open_panel", "settings")
 	assert(game.get("active_panel") == "settings")
 	var player: CharacterBody3D = game.get("player")

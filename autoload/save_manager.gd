@@ -1,10 +1,11 @@
 extends Node
 
 const ComponentDataScript = preload("res://scripts/data/component_data.gd")
+const OrderDataScript = preload("res://scripts/data/order_data.gd")
 const SAVE_PATH: String = "user://datacore_save.json"
 const TEMP_PATH: String = "user://datacore_save.json.tmp"
 const BACKUP_PATH: String = "user://datacore_save.json.bak"
-const SAVE_VERSION: int = 1
+const SAVE_VERSION: int = 2
 const SLOT_TYPES: Dictionary = {
 	"chassis": ComponentDataScript.ComponentType.CHASSIS,
 	"motherboard": ComponentDataScript.ComponentType.MOTHERBOARD,
@@ -29,6 +30,9 @@ func save_game() -> bool:
 		"reputation": GameState.reputation,
 		"inventory": GameState.inventory,
 		"active_order_id": GameState.active_order_id,
+		"contract_accepted": GameState.contract_accepted,
+		"contract_days_remaining": GameState.contract_days_remaining,
+		"contract_budget_spent": GameState.contract_budget_spent,
 		"server_build": GameState.server_build.parts,
 		"thermal_paste_applied": GameState.server_build.thermal_paste_applied,
 		"fasteners_installed": GameState.server_build.fasteners_installed,
@@ -102,7 +106,7 @@ func load_game() -> bool:
 	if not parser.data is Dictionary:
 		push_error("Invalid save format: root value must be an object")
 		return false
-	var data: Dictionary = parser.data
+	var data: Dictionary = _migrate_save(parser.data)
 	var validation_error: String = _validate_save(data)
 	if not validation_error.is_empty():
 		push_error("Invalid save data: " + validation_error)
@@ -114,6 +118,9 @@ func load_game() -> bool:
 	GameState.reputation = int(data["reputation"])
 	GameState.inventory = data["inventory"].duplicate(true)
 	GameState.active_order_id = str(data["active_order_id"])
+	GameState.contract_accepted = data["contract_accepted"]
+	GameState.contract_days_remaining = int(data["contract_days_remaining"])
+	GameState.contract_budget_spent = int(data["contract_budget_spent"])
 	GameState.server_build.parts = data["server_build"].duplicate(true)
 	GameState.server_build.thermal_paste_applied = data["thermal_paste_applied"]
 	GameState.server_build.fasteners_installed = int(data["fasteners_installed"])
@@ -130,9 +137,21 @@ func load_game() -> bool:
 	EventBus.build_changed.emit()
 	return true
 
+func _migrate_save(data: Dictionary) -> Dictionary:
+	var migrated: Dictionary = data.duplicate(true)
+	if migrated.get("version") == 1:
+		var legacy_order_id: String = str(migrated.get("active_order_id", ""))
+		var legacy_order: OrderDataScript = OrderManager.get_order(legacy_order_id)
+		migrated["version"] = SAVE_VERSION
+		migrated["contract_accepted"] = not legacy_order_id.is_empty() and legacy_order != null
+		migrated["contract_days_remaining"] = legacy_order.deadline_days if migrated["contract_accepted"] else 0
+		migrated["contract_budget_spent"] = 0
+	return migrated
+
 func _validate_save(data: Dictionary) -> String:
 	var required_keys: Array[String] = [
 		"version", "money", "xp", "level", "reputation", "inventory", "active_order_id",
+		"contract_accepted", "contract_days_remaining", "contract_budget_spent",
 		"server_build", "thermal_paste_applied", "fasteners_installed", "assembly_steps",
 		"thermal_paste", "game_mode", "sandbox_mode", "cable_inventory",
 		"cable_connections", "rack_used_u", "rack_servers"
@@ -145,11 +164,14 @@ func _validate_save(data: Dictionary) -> String:
 	for key: String in ["money", "xp", "reputation", "fasteners_installed", "thermal_paste", "rack_used_u"]:
 		if not _is_int_in_range(data[key], 0, 2147483647):
 			return "field '%s' must be a non-negative integer" % key
+	for key: String in ["contract_days_remaining", "contract_budget_spent"]:
+		if not _is_int_in_range(data[key], 0, 2147483647):
+			return "field '%s' must be a non-negative integer" % key
 	if not _is_int_in_range(data["level"], 1, 2147483647):
 		return "level must be a positive integer"
 	if not _is_int_in_range(data["game_mode"], GameState.GameMode.FREE_NETWORK, GameState.GameMode.SANDBOX):
 		return "game_mode is out of range"
-	if not data["thermal_paste_applied"] is bool or not data["sandbox_mode"] is bool:
+	if not data["thermal_paste_applied"] is bool or not data["sandbox_mode"] is bool or not data["contract_accepted"] is bool:
 		return "boolean fields have invalid types"
 	if data["fasteners_installed"] > 8:
 		return "fasteners_installed exceeds the supported limit"
@@ -162,6 +184,16 @@ func _validate_save(data: Dictionary) -> String:
 	var active_order_id: String = data["active_order_id"]
 	if not active_order_id.is_empty() and OrderManager.get_order(active_order_id) == null:
 		return "active_order_id references an unknown order"
+	if data["contract_accepted"]:
+		var active_order: OrderDataScript = OrderManager.get_order(active_order_id)
+		if active_order == null:
+			return "accepted contract references no valid order"
+		if int(data["contract_days_remaining"]) < 1 or int(data["contract_days_remaining"]) > active_order.deadline_days:
+			return "contract_days_remaining is outside the active order deadline"
+		if int(data["contract_budget_spent"]) > active_order.budget:
+			return "contract_budget_spent exceeds the active order budget"
+	elif int(data["contract_days_remaining"]) != 0 or int(data["contract_budget_spent"]) != 0:
+		return "inactive contract must not retain deadline or budget usage"
 	var inventory_error: String = _validate_counts(data["inventory"], false)
 	if not inventory_error.is_empty():
 		return inventory_error
