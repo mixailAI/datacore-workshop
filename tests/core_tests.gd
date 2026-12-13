@@ -59,6 +59,15 @@ func _ready() -> void:
 	assert(not result["valid"], "Mismatched CPU socket must fail validation")
 	assert(result["errors"].has("CPU socket does not match motherboard"))
 	motherboard.socket = "S1"
+	var invalid_build: ServerBuildScript = build.duplicate(true) as ServerBuildScript
+	invalid_build.parts["cpu"] = "missing_component"
+	result = CompatibilityEngineScript.validate(invalid_build, ComponentDatabase)
+	assert(not result["valid"], "Unknown component IDs must fail validation")
+	invalid_build.parts["cpu"] = "board_nova"
+	result = CompatibilityEngineScript.validate(invalid_build, ComponentDatabase)
+	assert(not result["valid"], "A component of the wrong type must fail slot validation")
+	var null_build_result: Dictionary = CompatibilityEngineScript.validate(null, ComponentDatabase)
+	assert(not null_build_result["valid"], "A missing build must fail validation safely")
 
 	build.thermal_paste_applied = false
 	var thermal_result: Dictionary = CompatibilityEngineScript.validate(build, ComponentDatabase)
@@ -119,9 +128,24 @@ func _ready() -> void:
 	GameState.money = 0
 	assert(not EconomyManager.purchase("cpu_helios"), "Purchase must fail with insufficient funds")
 	assert(GameState.money == 0, "Failed purchase must not change balance")
+	var valid_save: Dictionary = {
+		"version": 1, "money": 0, "xp": 0, "level": 1, "reputation": 0,
+		"inventory": {}, "active_order_id": "", "server_build": {},
+		"thermal_paste_applied": false, "fasteners_installed": 0, "assembly_steps": [],
+		"thermal_paste": 0, "game_mode": int(GameState.game_mode), "sandbox_mode": false,
+		"cable_inventory": {}, "cable_connections": [], "rack_used_u": 0, "rack_servers": []
+	}
+	assert(SaveManager._validate_save(valid_save).is_empty(), "A valid empty save must pass validation")
+	var invalid_save: Dictionary = valid_save.duplicate(true)
+	invalid_save["money"] = -1
+	assert(not SaveManager._validate_save(invalid_save).is_empty(), "Negative balances must be rejected")
+	assert(SaveManager._validate_counts({"cpu_helios": 0}, false) != "", "Zero inventory quantities must be rejected")
+	assert(SaveManager._validate_counts({"missing_component": 1}, false) != "", "Unknown inventory component IDs must be rejected")
+	assert(SaveManager._validate_save({"version": 1}) != "", "Incomplete save data must be rejected before loading")
+	assert(GameState.money == 0, "Save validation must not mutate player state")
 	GameState.money = original_money
 
 	var order: OrderDataScript = OrderManager.get_order("edge_media_001")
 	assert(order != null, "Starter order resource must load")
-	print("Core tests passed: compatibility, socket mismatch, economy, order resource.")
+	print("Core tests passed: compatibility, invalid data, economy, order resource.")
 	get_tree().quit()

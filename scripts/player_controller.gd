@@ -46,6 +46,9 @@ func _unhandled_input(event: InputEvent) -> void:
 			try_grab(ray.get_collider())
 
 func try_grab(item: RigidBody3D) -> void:
+	if item == null or not is_instance_valid(item) or not item.is_inside_tree():
+		push_warning("Ignoring a grab request for an invalid or detached item")
+		return
 	if item == held_item:
 		release_item()
 		return
@@ -59,11 +62,18 @@ func try_grab(item: RigidBody3D) -> void:
 func release_item() -> void:
 	if held_item == null:
 		return
+	if not is_instance_valid(held_item):
+		held_item = null
+		return
 	held_item.freeze = false
 	held_item.set_meta("held", false)
 	var forward: Vector3 = -camera.global_transform.basis.z
 	held_item.linear_velocity = forward * 2.2
-	EventBus.component_dropped.emit(str(held_item.get_meta("component_id")), held_item.global_position)
+	var component_id: String = str(held_item.get_meta("component_id", ""))
+	if component_id.is_empty():
+		push_error("Cannot drop a physical item without its component ID")
+	else:
+		EventBus.component_dropped.emit(component_id, held_item.global_position)
 	held_item = null
 
 func try_interact() -> void:
@@ -78,9 +88,12 @@ func try_interact() -> void:
 
 func _physics_process(_delta: float) -> void:
 	if held_item != null:
-		var hold_point: Vector3 = camera.global_position - camera.global_transform.basis.z * hold_distance
-		held_item.global_position = held_item.global_position.lerp(hold_point, clampf(_delta * 16.0, 0.0, 1.0))
-		held_item.global_rotation = camera.global_rotation
+		if not is_instance_valid(held_item):
+			held_item = null
+		else:
+			var hold_point: Vector3 = camera.global_position - camera.global_transform.basis.z * hold_distance
+			held_item.global_position = held_item.global_position.lerp(hold_point, clampf(_delta * 16.0, 0.0, 1.0))
+			held_item.global_rotation = camera.global_rotation
 	if not controls_enabled:
 		velocity = Vector3.ZERO
 		return

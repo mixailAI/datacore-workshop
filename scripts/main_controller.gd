@@ -1068,12 +1068,16 @@ func _component_detail(component: ComponentDataScript) -> String:
 
 func _purchase(component_id: String) -> void:
 	var component: ComponentDataScript = ComponentDatabase.get_component(component_id)
+	if component == null:
+		_set_status("Покупка не выполнена: компонент отсутствует в каталоге.")
+		return
 	if not EconomyManager.purchase(component_id):
 		_set_status("Покупка не выполнена: недостаточно средств или неизвестная деталь.")
 		return
+	var visual_created: bool = true
 	if component.component_type != ComponentDataScript.ComponentType.CABLE:
-		_spawn_physical_component(component)
-	_set_status("Куплено: " + component.display_name)
+		visual_created = _spawn_physical_component(component) != null
+	_set_status("Куплено: " + component.display_name if visual_created else "Компонент куплен и добавлен в инвентарь, но его модель недоступна.")
 	_refresh_hud()
 	_open_panel("shop")
 
@@ -1096,13 +1100,15 @@ func _handle_component_drop(component_id: String, world_position: Vector3) -> vo
 		_set_status("Деталь отсутствует в инвентаре")
 		return
 	var existing: String = GameState.server_build.get_part_id(slot_name)
-	if existing != "":
-		GameState.add_inventory(existing)
+	if existing != "" and not GameState.add_inventory(existing):
+		GameState.add_inventory(component_id)
+		_set_status("Не удалось вернуть установленную деталь в инвентарь")
+		return
 	GameState.server_build.parts[slot_name] = component_id
 	GameState.server_build.mark_step(slot_name)
 	var snap_item: RigidBody3D = null
 	for child: Node in get_children():
-		if child is RigidBody3D and str(child.get_meta("component_id")) == component_id:
+		if child is RigidBody3D and str(child.get_meta("component_id", "")) == component_id and not bool(child.get_meta("installed", false)):
 			var candidate: RigidBody3D = child
 			if snap_item == null or candidate.global_position.distance_to(world_position) < snap_item.global_position.distance_to(world_position):
 				snap_item = candidate
@@ -1119,6 +1125,9 @@ func _handle_component_drop(component_id: String, world_position: Vector3) -> vo
 	_refresh_hud()
 
 func _spawn_physical_component(component: ComponentDataScript) -> RigidBody3D:
+	var model: Node3D = ASSET_FACTORY.make_model(component)
+	if model == null:
+		return null
 	var item: RigidBody3D = RigidBody3D.new()
 	item.name = "Physical_" + component.id
 	item.position = Vector3(0.0, 1.25, -2.1)
@@ -1129,7 +1138,7 @@ func _spawn_physical_component(component: ComponentDataScript) -> RigidBody3D:
 	item.set_meta("component_name", component.display_name)
 	item.set_meta("component_type", int(component.component_type))
 	item.set_meta("held", false)
-	item.add_child(ASSET_FACTORY.make_model(component))
+	item.add_child(model)
 	var visual_size: Vector3 = ASSET_FACTORY.visual_bounds(component)
 	var collision: CollisionShape3D = CollisionShape3D.new()
 	var shape: BoxShape3D = BoxShape3D.new()
@@ -1331,10 +1340,17 @@ func _install_selected(index: int, slot_name: String, options: OptionButton) -> 
 	var component_id: String = str(options.get_item_metadata(index))
 	if component_id == "":
 		return
-	var existing: String = GameState.server_build.get_part_id(slot_name)
-	if existing != "":
-		GameState.add_inventory(existing)
+	var component: ComponentDataScript = ComponentDatabase.get_component(component_id)
+	if component == null or _slot_for(component) != slot_name:
+		_set_status("Выбранная деталь больше не подходит этому слоту")
+		return
 	if not GameState.remove_inventory(component_id):
+		_set_status("Деталь отсутствует в инвентаре")
+		return
+	var existing: String = GameState.server_build.get_part_id(slot_name)
+	if existing != "" and not GameState.add_inventory(existing):
+		GameState.add_inventory(component_id)
+		_set_status("Не удалось вернуть установленную деталь в инвентарь")
 		return
 	GameState.server_build.parts[slot_name] = component_id
 	EventBus.build_changed.emit()
@@ -1344,7 +1360,9 @@ func _install_selected(index: int, slot_name: String, options: OptionButton) -> 
 func _remove_part(slot_name: String) -> void:
 	var component_id: String = GameState.server_build.get_part_id(slot_name)
 	if component_id != "":
-		GameState.add_inventory(component_id)
+		if not GameState.add_inventory(component_id):
+			_set_status("Не удалось вернуть деталь в инвентарь")
+			return
 		GameState.server_build.remove_part(slot_name)
 	EventBus.build_changed.emit()
 	_open_panel("build")

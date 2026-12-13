@@ -31,11 +31,18 @@ func _mode_name() -> String:
 		GameMode.HOME_CLOUD: return "Домашняя фабрика"
 		_: return "Тихая мастерская"
 
-func add_inventory(component_id: String, amount: int = 1) -> void:
+func add_inventory(component_id: String, amount: int = 1) -> bool:
+	if component_id.is_empty() or amount <= 0:
+		push_error("Inventory additions require a component ID and positive quantity")
+		return false
 	inventory[component_id] = int(inventory.get(component_id, 0)) + amount
 	EventBus.inventory_changed.emit()
+	return true
 
 func remove_inventory(component_id: String, amount: int = 1) -> bool:
+	if component_id.is_empty() or amount <= 0:
+		push_error("Inventory removals require a component ID and positive quantity")
+		return false
 	var available: int = int(inventory.get(component_id, 0))
 	if available < amount:
 		return false

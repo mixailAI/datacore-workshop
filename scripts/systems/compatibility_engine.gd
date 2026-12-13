@@ -6,10 +6,33 @@ const ServerBuildScript = preload("res://scripts/data/server_build.gd")
 
 static func validate(build: ServerBuildScript, database: Node) -> Dictionary:
 	var errors: Array[String] = []
-	var required: Array[String] = ["chassis", "motherboard", "cpu", "cooler", "ram", "storage", "psu", "nic"]
-	for slot_name: String in required:
-		if build.get_part_id(slot_name) == "":
+	if build == null:
+		errors.append("No server build was provided")
+	if database == null or not database.has_method("get_component"):
+		errors.append("Component database is unavailable")
+	if not errors.is_empty():
+		return {"valid": false, "errors": errors, "estimated_power": 0}
+
+	var expected_types: Dictionary = {
+		"chassis": ComponentDataScript.ComponentType.CHASSIS,
+		"motherboard": ComponentDataScript.ComponentType.MOTHERBOARD,
+		"cpu": ComponentDataScript.ComponentType.CPU,
+		"cooler": ComponentDataScript.ComponentType.COOLER,
+		"ram": ComponentDataScript.ComponentType.RAM,
+		"storage": ComponentDataScript.ComponentType.STORAGE,
+		"psu": ComponentDataScript.ComponentType.PSU,
+		"nic": ComponentDataScript.ComponentType.NIC
+	}
+	for slot_name: String in expected_types:
+		var part_id: String = build.get_part_id(slot_name)
+		if part_id.is_empty():
 			errors.append("Missing component: " + slot_name)
+			continue
+		var part: ComponentDataScript = database.get_component(part_id)
+		if part == null:
+			errors.append("Unknown component in %s slot: %s" % [slot_name, part_id])
+		elif part.component_type != int(expected_types[slot_name]):
+			errors.append("Component type does not match %s slot: %s" % [slot_name, part_id])
 
 	var motherboard_id: String = build.get_part_id("motherboard")
 	var cpu_id: String = build.get_part_id("cpu")
@@ -62,6 +85,8 @@ static func validate(build: ServerBuildScript, database: Node) -> Dictionary:
 	}
 
 static func estimate_power(build: ServerBuildScript, database: Node) -> int:
+	if build == null or database == null or not database.has_method("get_component"):
+		return 0
 	var total: int = 45
 	for slot_name: String in ["cpu", "motherboard", "ram", "storage", "gpu", "nic", "cooler"]:
 		var component: ComponentDataScript = database.get_component(build.get_part_id(slot_name))

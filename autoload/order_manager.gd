@@ -13,17 +13,44 @@ func _ready() -> void:
 func load_orders() -> void:
 	var path: String = "res://resources/orders"
 	if not DirAccess.dir_exists_absolute(path):
+		push_error("Order catalog folder is missing: " + path)
 		return
 	var directory: DirAccess = DirAccess.open(path)
-	directory.list_dir_begin()
+	if directory == null:
+		push_error("Cannot open order catalog '%s': %s" % [path, error_string(DirAccess.get_open_error())])
+		return
+	var begin_error: Error = directory.list_dir_begin()
+	if begin_error != OK:
+		push_error("Cannot list order catalog '%s': %s" % [path, error_string(begin_error)])
+		return
 	var name: String = directory.get_next()
 	while name != "":
 		if name.ends_with(".tres") or name.ends_with(".res"):
-			var order: Resource = load(path + "/" + name)
-			if order is OrderDataScript:
-				orders[order.id] = order
+			_load_order(path + "/" + name)
 		name = directory.get_next()
 	directory.list_dir_end()
+	if orders.is_empty():
+		push_error("Order catalog is empty")
+
+func _load_order(resource_path: String) -> void:
+	var resource: Resource = load(resource_path)
+	if not resource is OrderDataScript:
+		push_error("Order Resource failed to load or has the wrong type: " + resource_path)
+		return
+	var order: OrderDataScript = resource as OrderDataScript
+	if order.id.strip_edges().is_empty() or order.title.strip_edges().is_empty():
+		push_error("Order Resource has an empty ID or title: " + resource_path)
+		return
+	if order.reward < 0 or order.reputation_reward < 0 or order.xp_reward < 0 or order.budget < 0:
+		push_error("Order Resource has a negative reward or budget: " + resource_path)
+		return
+	if order.deadline_days <= 0 or order.max_power_watts < 0 or order.difficulty < 0:
+		push_error("Order Resource has invalid deadline, power, or difficulty: " + resource_path)
+		return
+	if orders.has(order.id):
+		push_error("Duplicate order ID '%s' in %s" % [order.id, resource_path])
+		return
+	orders[order.id] = order
 
 func get_order(order_id: String) -> OrderDataScript:
 	return orders.get(order_id) as OrderDataScript

@@ -9,9 +9,15 @@ var connected_power: Dictionary = {}
 var connected_network: Dictionary = {}
 
 func add_cable(component_id: String, quantity: int = 1) -> void:
+	if component_id.is_empty() or quantity <= 0:
+		push_error("Cable additions require a component ID and positive quantity")
+		return
 	GameState.cable_inventory[component_id] = int(GameState.cable_inventory.get(component_id, 0)) + quantity
 
 func remove_cable(component_id: String, quantity: int = 1) -> bool:
+	if component_id.is_empty() or quantity <= 0:
+		push_error("Cable removals require a component ID and positive quantity")
+		return false
 	var count: int = int(GameState.cable_inventory.get(component_id, 0))
 	if count < quantity:
 		return false
@@ -23,9 +29,17 @@ func remove_cable(component_id: String, quantity: int = 1) -> bool:
 	return true
 
 func route_cable(source: String, destination: String, cable_id: String) -> Dictionary:
+	if source.strip_edges().is_empty() or destination.strip_edges().is_empty() or source == destination:
+		return {"success": false, "reason": "Cable endpoints must be distinct and non-empty"}
 	var cable: ComponentDataScript = ComponentDatabase.get_component(cable_id)
 	if cable == null:
 		return {"success": false, "reason": "Unknown cable"}
+	if cable.component_type != ComponentDataScript.ComponentType.CABLE:
+		return {"success": false, "reason": "Selected component is not a cable"}
+	if cable.cable_type not in POWER_TYPES and cable.cable_type not in NETWORK_TYPES:
+		return {"success": false, "reason": "Unsupported cable type: " + cable.cable_type}
+	if cable.cable_length_m <= 0.0:
+		return {"success": false, "reason": "Cable has an invalid length"}
 	if not remove_cable(cable_id):
 		return {"success": false, "reason": "Cable is not in inventory"}
 	var connection: Dictionary = {
@@ -38,7 +52,7 @@ func route_cable(source: String, destination: String, cable_id: String) -> Dicti
 	GameState.cable_connections.append(connection)
 	if cable.cable_type in NETWORK_TYPES:
 		connected_network[source + ":" + destination] = cable_id
-	else:
+	elif cable.cable_type in POWER_TYPES:
 		connected_power[source + ":" + destination] = cable_id
 	return {"success": true, "reason": "Cable routed", "connection": connection}
 
@@ -46,9 +60,26 @@ func remove_connection(connection_index: int) -> bool:
 	if connection_index < 0 or connection_index >= GameState.cable_connections.size():
 		return false
 	var connection: Dictionary = GameState.cable_connections[connection_index]
-	add_cable(str(connection["id"]))
+	var component_id: String = str(connection.get("id", ""))
+	if component_id.is_empty():
+		push_error("Cannot remove cable connection without a component ID")
+		return false
+	add_cable(component_id)
 	GameState.cable_connections.remove_at(connection_index)
+	_rebuild_connection_indices()
 	return true
+
+func _rebuild_connection_indices() -> void:
+	connected_power.clear()
+	connected_network.clear()
+	for connection: Dictionary in GameState.cable_connections:
+		var key: String = str(connection.get("source", "")) + ":" + str(connection.get("destination", ""))
+		var cable_id: String = str(connection.get("id", ""))
+		var cable_type: String = str(connection.get("type", ""))
+		if cable_type in NETWORK_TYPES:
+			connected_network[key] = cable_id
+		elif cable_type in POWER_TYPES:
+			connected_power[key] = cable_id
 
 func power_connected() -> bool:
 	for connection: Dictionary in GameState.cable_connections:

@@ -4,6 +4,9 @@ extends RefCounted
 const ComponentDataScript = preload("res://scripts/data/component_data.gd")
 
 static func make_icon(component: ComponentDataScript) -> Texture2D:
+	if component == null:
+		push_error("Cannot load an icon without component data")
+		return null
 	var texture: Resource = load(component.texture_asset_path())
 	if texture is Texture2D:
 		return texture as Texture2D
@@ -11,6 +14,9 @@ static func make_icon(component: ComponentDataScript) -> Texture2D:
 	return null
 
 static func visual_bounds(component: ComponentDataScript) -> Vector3:
+	if component == null:
+		push_error("Cannot calculate visual bounds without component data")
+		return Vector3.ONE * 0.25
 	match component.component_type:
 		ComponentDataScript.ComponentType.CPU: return Vector3(0.42, 0.14, 0.42)
 		ComponentDataScript.ComponentType.MOTHERBOARD: return Vector3(0.62, 0.12, 0.52)
@@ -25,6 +31,9 @@ static func visual_bounds(component: ComponentDataScript) -> Vector3:
 		_: return Vector3(0.58, 0.26, 0.46)
 
 static func make_model(component: ComponentDataScript) -> Node3D:
+	if component == null:
+		push_error("Cannot load a component model without component data")
+		return null
 	var asset_path: String = component.model_asset_path()
 	var asset: Resource = load(asset_path)
 	if asset is PackedScene:
@@ -37,4 +46,4 @@ static func make_model(component: ComponentDataScript) -> Node3D:
 		mesh_instance.mesh = asset as Mesh
 		return mesh_instance
 	push_error("Missing or unsupported authored OBJ asset: " + asset_path)
-	return Node3D.new()
+	return null
