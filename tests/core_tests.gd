@@ -56,6 +56,7 @@ func _ready() -> void:
 		"nic": "nic_link10g"
 	}
 	build.thermal_paste_applied = true
+	build.fasteners_installed = 8
 	var result: Dictionary = CompatibilityEngineScript.validate(build, ComponentDatabase)
 	assert(result["valid"], "The reference build must be compatible: %s" % [result["errors"]])
 
@@ -79,6 +80,10 @@ func _ready() -> void:
 	var thermal_result: Dictionary = CompatibilityEngineScript.validate(build, ComponentDatabase)
 	assert(not thermal_result["valid"], "Missing thermal paste must block compatible assembly")
 	build.thermal_paste_applied = true
+	build.fasteners_installed = 7
+	var fastener_result: Dictionary = CompatibilityEngineScript.validate(build, ComponentDatabase)
+	assert(not fastener_result["valid"], "Missing chassis fasteners must block diagnostic submission")
+	build.fasteners_installed = 8
 	build.mark_step("thermal-paste")
 	assert(build.assembly_steps.has("thermal-paste"), "Assembly stage should be recorded")
 

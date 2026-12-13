@@ -62,6 +62,8 @@ func _ready() -> void:
 	game.call("_refresh_assembly_visuals")
 	assert(game.get("assembly_preview_parts").size() == 2, "Installed components must appear as 3D assembly preview models")
 	assert(game.find_child("AssemblyPreview", true, false).get_child_count() == 2)
+	game.call("_submit_order")
+	assert(game.get("active_panel") == "diagnostics", "A contract submission must require a successful diagnostics pass")
 	GameState.server_build = original_build
 	GameState.inventory = original_inventory
 	GameState.money = original_money

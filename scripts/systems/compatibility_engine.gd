@@ -61,6 +61,8 @@ static func validate(build: ServerBuildScript, database: Node) -> Dictionary:
 			errors.append("Cooler capacity is below CPU thermal design power")
 	if cooler != null and cpu != null and not build.thermal_paste_applied:
 		errors.append("Thermal paste has not been applied")
+	if build.fasteners_installed < 8:
+		errors.append("All 8 chassis fasteners have not been installed")
 	if motherboard != null and ram != null:
 		if motherboard.ram_type != ram.ram_type:
 			errors.append("RAM type does not match motherboard")

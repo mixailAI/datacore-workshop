@@ -37,6 +37,7 @@ var settings_button: Button
 var quality_button_ref: Button
 var client_nameplate: Label3D
 var client_delivery_complete: bool = false
+var diagnostics_passed: bool = false
 var station_roots: Dictionary = {}
 var client_station_root: Node3D
 var slot_marker_root: Node3D
@@ -1911,6 +1912,7 @@ func _apply_thermal_paste() -> void:
 	GameState.thermal_paste -= 1
 	GameState.server_build.thermal_paste_applied = true
 	GameState.server_build.mark_step("thermal-paste")
+	diagnostics_passed = false
 	_set_status("Термопаста нанесена ровным слоем")
 	_open_panel("build")
 
@@ -1920,6 +1922,7 @@ func _install_fasteners() -> void:
 		_open_panel("build")
 		return
 	GameState.server_build.fasteners_installed += 1
+	diagnostics_passed = false
 	if GameState.server_build.fasteners_installed == 8:
 		GameState.server_build.mark_step("fasteners")
 		_set_status("Корпус собран и закреплён")
@@ -2024,6 +2027,7 @@ func _install_selected(index: int, slot_name: String, options: OptionButton) -> 
 		_set_status("Не удалось вернуть установленную деталь в инвентарь")
 		return
 	GameState.server_build.parts[slot_name] = component_id
+	diagnostics_passed = false
 	EventBus.build_changed.emit()
 	_refresh_hud()
 	_open_panel("build")
@@ -2035,6 +2039,7 @@ func _remove_part(slot_name: String) -> void:
 			_set_status("Не удалось вернуть деталь в инвентарь")
 			return
 		GameState.server_build.remove_part(slot_name)
+		diagnostics_passed = false
 		_refresh_assembly_visuals()
 	EventBus.build_changed.emit()
 	_open_panel("build")
@@ -2057,6 +2062,7 @@ func _run_test() -> void:
 	result["power_redundant"] = CableManager.power_connected() and int(compatibility["estimated_power"]) < 1600
 	result["network_redundant"] = CableManager.network_connected()
 	result["success"] = compatibility["valid"] and result["temperature_c"] <= 82
+	diagnostics_passed = bool(result["success"])
 	if result["temperature_c"] > 82:
 		result["errors"].append("Перегрев: температура превышает 82 C")
 	EventBus.diagnostics_finished.emit(result)
@@ -2243,6 +2249,10 @@ func _deliver_to_client() -> void:
 		_set_status(LocaleManager.text("client_no_order"))
 		_open_panel("client")
 		return
+	if not diagnostics_passed:
+		_set_status(LocaleManager.text("client_order_failed") + "DIAGNOSTICS")
+		_open_panel("client")
+		return
 	var result: Dictionary = OrderManager.evaluate(GameState.server_build)
 	if not result["success"]:
 		_set_status(LocaleManager.text("client_order_failed") + str(result["reason"]))
@@ -2253,6 +2263,7 @@ func _deliver_to_client() -> void:
 		_open_panel("client")
 		return
 	client_delivery_complete = true
+	diagnostics_passed = false
 	_set_status(LocaleManager.text("client_delivered_status") + order.client_name)
 	_refresh_hud()
 	_open_panel("client")
@@ -2344,6 +2355,10 @@ func _refresh_client_nameplate() -> void:
 	client_nameplate.text = order.client_name if order != null else "CLIENT SERVICES"
 
 func _submit_order() -> void:
+	if not diagnostics_passed:
+		_set_status("Заказ не принят: сначала запустите успешную диагностику.")
+		_open_panel("diagnostics")
+		return
 	var result: Dictionary = OrderManager.evaluate(GameState.server_build)
 	if not result["success"]:
 		_set_status("Заказ не принят: " + str(result["reason"]))
@@ -2358,6 +2373,7 @@ func _submit_order() -> void:
 		return
 	if OrderManager.complete_order():
 		_set_status("Заказ выполнен! Получено %s cr." % result["reward"])
+		diagnostics_passed = false
 		_refresh_hud()
 	else:
 		_set_status("Не удалось завершить заказ.")
@@ -2369,6 +2385,7 @@ func _load_game() -> void:
 	var loaded: bool = SaveManager.load_game()
 	_set_status("Загрузка " + ("успешна." if loaded else "не удалась или сейв отсутствует."))
 	if loaded:
+		diagnostics_passed = false
 		_sync_build_from_state()
 		_refresh_assembly_visuals()
 		_sync_rack_visuals()
