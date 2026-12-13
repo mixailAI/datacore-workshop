@@ -21,12 +21,22 @@ var status_label: Label
 var active_panel: String = ""
 var installed: Dictionary = {}
 var mode_overlay: PanelContainer
+var reopen_mode_menu: bool = false
 var ui_root: Control
+var top_bar: PanelContainer
 var mobile_up: Button
 var mobile_down: Button
 var mobile_left: Button
 var mobile_right: Button
 var mobile_sprint: Button
+var mobile_interact: Button
+var mobile_joystick: Control
+var mobile_grid: Control
+var footer_label: Label
+var settings_button: Button
+var quality_button_ref: Button
+var client_nameplate: Label3D
+var client_delivery_complete: bool = false
 var bench_slot_nodes: Dictionary = {}
 var bench_slot_positions: Dictionary = {}
 var rack_slot_nodes: Array[Node3D] = []
@@ -36,6 +46,9 @@ func _ready() -> void:
 	_build_room()
 	_build_player()
 	_build_ui()
+	LocaleManager.locale_changed.connect(_on_locale_changed)
+	get_viewport().size_changed.connect(_layout_ui)
+	_layout_ui()
 	EventBus.component_dropped.connect(_handle_component_drop)
 	if OrderManager.get_order(GameState.active_order_id) == null:
 		OrderManager.select_order(ORDER_ID)
@@ -45,6 +58,7 @@ func _ready() -> void:
 			OrderManager.select_order(ORDER_ID)
 	_sync_build_from_state()
 	_sync_rack_visuals()
+	_refresh_client_nameplate()
 	_refresh_hud()
 	_show_mode_menu()
 
@@ -55,13 +69,13 @@ func _process(_delta: float) -> void:
 		fan.rotate_z(_delta * 2.8)
 	var ray: RayCast3D = player.get_node("Head/Camera3D/RayCast3D")
 	if ray.is_colliding() and ray.get_collider().has_meta("station_name"):
-		prompt.text = "[E] " + str(ray.get_collider().get_meta("station_name"))
+		prompt.text = LocaleManager.text("talk_prompt") if str(ray.get_collider().get_meta("station_id", "")) == "client" else "[E] " + str(ray.get_collider().get_meta("station_name"))
 	elif ray.is_colliding() and ray.get_collider() is RigidBody3D:
-		prompt.text = "[E/F] взять: " + str(ray.get_collider().get_meta("component_name"))
+		prompt.text = LocaleManager.text("pick_up") + str(ray.get_collider().get_meta("component_name"))
 	elif player.held_item != null:
-		prompt.text = "[E/F] положить: " + str(player.held_item.get_meta("component_name"))
+		prompt.text = LocaleManager.text("put_down") + str(player.held_item.get_meta("component_name"))
 	else:
-		prompt.text = "WASD — ходить  |  Shift — бег  |  мышь — обзор  |  E/F — взять"
+		prompt.text = LocaleManager.text("move_hint")
 
 func _unhandled_input(event: InputEvent) -> void:
 	if event.is_action_pressed("toggle_inventory"):
@@ -77,6 +91,7 @@ func _on_station_interacted(station_id: String) -> void:
 		"bench": _open_panel("build")
 		"terminal": _open_panel("orders")
 		"rack": _open_panel("cabling")
+		"client": _open_panel("client")
 
 func _build_room() -> void:
 	_add_box("Floor", Vector3(18.0, 0.2, 14.0), Vector3(0.0, -0.1, 0.0), Color(0.42, 0.53, 0.64), true, "floor")
@@ -88,6 +103,7 @@ func _build_room() -> void:
 	_add_station("Supplier", "Каталог поставщика", "shop", Vector3(-3.5, 0.8, -2.0), Vector3(1.2, 1.6, 0.8), Color(0.08, 0.67, 0.82))
 	_add_station("Workbench", "Сборочный стол", "bench", Vector3(0.0, 0.5, -2.5), Vector3(2.0, 1.0, 1.0), Color(0.25, 0.85, 0.56))
 	_add_station("OrderTerminal", "Терминал заказов", "terminal", Vector3(3.2, 0.9, -2.0), Vector3(1.0, 1.8, 0.7), Color(1.0, 0.65, 0.25))
+	_add_client_character()
 	_add_station("Rack", "Стойка / диагностика", "rack", Vector3(4.0, 1.2, 1.5), Vector3(1.2, 2.4, 0.9), Color(0.42, 0.56, 1.0))
 	_add_more_room_detail()
 	for index: int in range(4):
@@ -135,6 +151,7 @@ func _build_room() -> void:
 	light.light_energy = 0.55
 	light.shadow_enabled = true
 	add_child(light)
+	_apply_room_theme()
 
 func _add_more_room_detail() -> void:
 	# Expanded workshop: tool cabinets, storage racks, cooling manifold and doorway.
@@ -484,6 +501,7 @@ func _add_station(node_name: String, station_name: String, station_id: String, p
 	mesh.size = size
 	mesh_instance.mesh = mesh
 	mesh_instance.material_override = MATERIALS.make_surface(color, "steel", 0.58, 0.36)
+	_register_room_surface(mesh_instance, color)
 	body.add_child(mesh_instance)
 	var face: MeshInstance3D = MeshInstance3D.new()
 	var face_mesh: BoxMesh = BoxMesh.new()
@@ -491,6 +509,7 @@ func _add_station(node_name: String, station_name: String, station_id: String, p
 	face.mesh = face_mesh
 	face.position = Vector3(0.0, size.y * 0.12, size.z * 0.5 + 0.028)
 	face.material_override = MATERIALS.make_surface(Color(0.035, 0.065, 0.09), "rubber", 0.12, 0.4)
+	_register_room_surface(face, Color(0.035, 0.065, 0.09))
 	body.add_child(face)
 	var status_strip: MeshInstance3D = MeshInstance3D.new()
 	var strip_mesh: BoxMesh = BoxMesh.new()
@@ -498,6 +517,7 @@ func _add_station(node_name: String, station_name: String, station_id: String, p
 	status_strip.mesh = strip_mesh
 	status_strip.position = Vector3(0.0, -size.y * 0.22, size.z * 0.5 + 0.06)
 	status_strip.material_override = MATERIALS.make_emissive(color, 1.1)
+	_register_room_surface(status_strip, color, true)
 	body.add_child(status_strip)
 	var collision: CollisionShape3D = CollisionShape3D.new()
 	var shape: BoxShape3D = BoxShape3D.new()
@@ -580,6 +600,74 @@ func _add_station(node_name: String, station_name: String, station_id: String, p
 			fan.material_override = MATERIALS.make_emissive(Color(0.12, 0.72, 1.0), 1.3)
 			body.add_child(fan)
 
+func _add_client_character() -> void:
+	var client: StaticBody3D = StaticBody3D.new()
+	client.name = "ClientRepresentative"
+	client.position = Vector3(5.15, 0.0, -2.1)
+	client.rotation.y = -PI * 0.5
+	client.set_meta("station_id", "client")
+	client.set_meta("station_name", LocaleManager.text("talk_prompt"))
+	var outfit_material: Material = MATERIALS.make_surface(Color(0.055, 0.36, 0.43), "steel", 0.24, 0.52)
+	var skin_material: Material = MATERIALS.make_surface(Color(0.74, 0.52, 0.39), "steel", 0.0, 0.82)
+	var dark_material: Material = MATERIALS.make_surface(Color(0.025, 0.07, 0.10), "steel", 0.12, 0.42)
+	var torso: MeshInstance3D = MeshInstance3D.new()
+	var torso_mesh: CapsuleMesh = CapsuleMesh.new()
+	torso_mesh.radius = 0.29
+	torso_mesh.height = 1.05
+	torso.mesh = torso_mesh
+	torso.position.y = 1.06
+	torso.material_override = outfit_material
+	client.add_child(torso)
+	var head: MeshInstance3D = MeshInstance3D.new()
+	var head_mesh: SphereMesh = SphereMesh.new()
+	head_mesh.radius = 0.19
+	head_mesh.height = 0.38
+	head.mesh = head_mesh
+	head.position.y = 1.79
+	head.material_override = skin_material
+	client.add_child(head)
+	var hair: MeshInstance3D = MeshInstance3D.new()
+	var hair_mesh: SphereMesh = SphereMesh.new()
+	hair_mesh.radius = 0.195
+	hair_mesh.height = 0.20
+	hair.mesh = hair_mesh
+	hair.position = Vector3(0.0, 1.92, 0.015)
+	hair.material_override = dark_material
+	client.add_child(hair)
+	for side: int in [-1, 1]:
+		var arm: MeshInstance3D = MeshInstance3D.new()
+		var arm_mesh: CapsuleMesh = CapsuleMesh.new()
+		arm_mesh.radius = 0.085
+		arm_mesh.height = 0.72
+		arm.mesh = arm_mesh
+		arm.position = Vector3(float(side) * 0.32, 1.08, 0.0)
+		arm.rotation.z = deg_to_rad(float(side) * -10.0)
+		arm.material_override = outfit_material
+		client.add_child(arm)
+	var tablet: MeshInstance3D = MeshInstance3D.new()
+	var tablet_mesh: BoxMesh = BoxMesh.new()
+	tablet_mesh.size = Vector3(0.30, 0.22, 0.035)
+	tablet.mesh = tablet_mesh
+	tablet.position = Vector3(0.0, 0.90, 0.25)
+	tablet.rotation.x = deg_to_rad(-12.0)
+	tablet.material_override = MATERIALS.make_emissive(Color(0.06, 0.48, 0.64), 0.75)
+	client.add_child(tablet)
+	var collision: CollisionShape3D = CollisionShape3D.new()
+	var shape: CapsuleShape3D = CapsuleShape3D.new()
+	shape.radius = 0.34
+	shape.height = 1.9
+	collision.shape = shape
+	collision.position.y = 0.95
+	client.add_child(collision)
+	add_child(client)
+	client_nameplate = Label3D.new()
+	client_nameplate.text = "CLIENT SERVICES"
+	client_nameplate.position = client.position + Vector3(0.0, 2.25, 0.0)
+	client_nameplate.font_size = 24
+	client_nameplate.billboard = BaseMaterial3D.BILLBOARD_ENABLED
+	client_nameplate.modulate = Color(0.55, 0.9, 1.0)
+	add_child(client_nameplate)
+
 func _add_box(node_name: String, size: Vector3, position: Vector3, color: Color, collision_enabled: bool, pattern: String = "steel", emissive: bool = false) -> void:
 	var body: StaticBody3D = StaticBody3D.new()
 	body.name = node_name
@@ -589,6 +677,7 @@ func _add_box(node_name: String, size: Vector3, position: Vector3, color: Color,
 	mesh.size = size
 	mesh_instance.mesh = mesh
 	mesh_instance.material_override = MATERIALS.make_emissive(color, 1.35) if emissive else MATERIALS.make_surface(color, pattern, 0.38 if pattern == "steel" else 0.04, 0.56 if pattern == "steel" else 0.82)
+	_register_room_surface(mesh_instance, color, emissive)
 	body.add_child(mesh_instance)
 	if collision_enabled:
 		var collision: CollisionShape3D = CollisionShape3D.new()
@@ -597,6 +686,30 @@ func _add_box(node_name: String, size: Vector3, position: Vector3, color: Color,
 		collision.shape = shape
 		body.add_child(collision)
 	add_child(body)
+
+func _register_room_surface(mesh: MeshInstance3D, base_color: Color, emissive: bool = false) -> void:
+	mesh.add_to_group("room_theme_surface")
+	mesh.set_meta("room_base_color", base_color)
+	mesh.set_meta("room_emissive", emissive)
+
+func _apply_room_theme() -> void:
+	var tint: Color
+	match LocaleManager.room_theme:
+		"amber": tint = Color(0.95, 0.57, 0.30)
+		"violet": tint = Color(0.57, 0.46, 0.96)
+		_: tint = Color(0.35, 0.72, 0.95)
+	for node: Node in get_tree().get_nodes_in_group("room_theme_surface"):
+		if not node is MeshInstance3D:
+			continue
+		var mesh: MeshInstance3D = node
+		if not mesh.material_override is StandardMaterial3D:
+			continue
+		var material: StandardMaterial3D = mesh.material_override as StandardMaterial3D
+		var base_color: Color = mesh.get_meta("room_base_color", Color.WHITE)
+		var styled_color: Color = base_color.lerp(tint, 0.2)
+		material.albedo_color = styled_color
+		if bool(mesh.get_meta("room_emissive", false)):
+			material.emission = styled_color
 
 func _build_player() -> void:
 	player = CharacterBody3D.new()
@@ -663,7 +776,7 @@ func _build_ui() -> void:
 	crosshair.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	root.add_child(crosshair)
 
-	var top_bar: PanelContainer = PanelContainer.new()
+	top_bar = PanelContainer.new()
 	top_bar.position = Vector2(18.0, 16.0)
 	top_bar.custom_minimum_size = Vector2(650.0, 68.0)
 	top_bar.add_theme_stylebox_override("panel", _style_box(Color(0.025, 0.045, 0.075, 0.94), Color(0.16, 0.36, 0.49), 1, 13))
@@ -713,11 +826,11 @@ func _build_ui() -> void:
 	root.add_child(dimmer)
 
 	panel = PanelContainer.new()
-	panel.set_anchors_preset(Control.PRESET_CENTER)
-	panel.offset_left = -460.0
-	panel.offset_top = -300.0
-	panel.offset_right = 460.0
-	panel.offset_bottom = 300.0
+	panel.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	panel.offset_left = 180.0
+	panel.offset_top = 54.0
+	panel.offset_right = -180.0
+	panel.offset_bottom = -54.0
 	panel.add_theme_stylebox_override("panel", _style_box(Color(0.025, 0.042, 0.068, 0.985), Color(0.16, 0.37, 0.49), 1, 18))
 	panel.visible = false
 	root.add_child(panel)
@@ -746,7 +859,7 @@ func _build_ui() -> void:
 	modal_subtitle.add_theme_color_override("font_color", Color(0.37, 0.58, 0.7))
 	heading_column.add_child(modal_subtitle)
 	var close_button: Button = Button.new()
-	close_button.text = "CLOSE [ESC]"
+	close_button.text = LocaleManager.text("close").to_upper() + " [ESC]"
 	close_button.custom_minimum_size = Vector2(112.0, 36.0)
 	close_button.pressed.connect(_close_panel)
 	modal_header.add_child(close_button)
@@ -785,13 +898,27 @@ func _build_ui() -> void:
 	footer.add_theme_font_size_override("font_size", 10)
 	footer.add_theme_color_override("font_color", Color(0.34, 0.49, 0.59))
 	root.add_child(footer)
+	footer_label = footer
 	_build_mobile_controls()
 	var quality_button: Button = Button.new()
-	quality_button.text = "ГРАФИКА: " + GraphicsManager.Quality.keys()[int(GraphicsManager.quality)]
-	quality_button.position = Vector2(1068.0, 16.0)
-	quality_button.custom_minimum_size = Vector2(194.0, 42.0)
+	quality_button_ref = quality_button
+	quality_button.text = LocaleManager.text("graphics_button") + ": " + GraphicsManager.Quality.keys()[int(GraphicsManager.quality)]
+	quality_button.set_anchors_preset(Control.PRESET_TOP_RIGHT)
+	quality_button.offset_left = -178.0
+	quality_button.offset_top = 16.0
+	quality_button.offset_right = -12.0
+	quality_button.offset_bottom = 58.0
 	quality_button.pressed.connect(_cycle_graphics_quality)
 	root.add_child(quality_button)
+	settings_button = Button.new()
+	settings_button.text = LocaleManager.text("settings_button")
+	settings_button.set_anchors_preset(Control.PRESET_TOP_RIGHT)
+	settings_button.offset_left = -306.0
+	settings_button.offset_top = 16.0
+	settings_button.offset_right = -190.0
+	settings_button.offset_bottom = 58.0
+	settings_button.pressed.connect(_open_panel.bind("settings"))
+	root.add_child(settings_button)
 
 func _show_mode_menu() -> void:
 	if ui_root == null:
@@ -820,18 +947,37 @@ func _show_mode_menu() -> void:
 	title.add_theme_color_override("font_color", Color(0.65, 0.92, 1.0))
 	column.add_child(title)
 	var subtitle: Label = Label.new()
-	subtitle.text = "Выберите свой профиль запуска"
+	subtitle.text = LocaleManager.text("mode_subtitle")
 	subtitle.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	subtitle.add_theme_color_override("font_color", Color(0.42, 0.62, 0.72))
 	column.add_child(subtitle)
-	_add_mode_card(column, "СВОБОДНАЯ СЕТЬ", "Свободная работа с комплектующими, заказами и серверными стойками.", GameState.GameMode.FREE_NETWORK)
+	_add_mode_card(column, LocaleManager.text("mode_free_title"), LocaleManager.text("mode_free_description"), GameState.GameMode.FREE_NETWORK)
 	_add_mode_card(column, "ЦЕНТРАЛЬНЫЙ СКЛАД", "Экономическая система поставок, резервации и расширения торговой сети.", GameState.GameMode.SUPPLY_COMMAND)
 	_add_mode_card(column, "ДОМАШНЯЯ ФАБРИКА", "Стройте серверы, стойки и цифровую инфраструктуру у себя дома.", GameState.GameMode.HOME_CLOUD)
 	_add_mode_card(column, "ТИХАЯ МАСТЕРСКАЯ", "Песочница для сборки и тестов без ограничений экономики.", GameState.GameMode.SANDBOX)
+	var options_button: Button = Button.new()
+	options_button.text = LocaleManager.text("settings_button")
+	options_button.custom_minimum_size = Vector2(180.0, 48.0)
+	options_button.pressed.connect(_open_panel.bind("settings"))
+	column.add_child(options_button)
 	player.controls_enabled = false
 	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
+	_layout_ui()
 
 func _add_mode_card(parent: VBoxContainer, title: String, description: String, mode: GameState.GameMode) -> void:
+	match mode:
+		GameState.GameMode.FREE_NETWORK:
+			title = LocaleManager.text("mode_free_title")
+			description = LocaleManager.text("mode_free_description")
+		GameState.GameMode.SUPPLY_COMMAND:
+			title = LocaleManager.text("mode_supply_title")
+			description = LocaleManager.text("mode_supply_description")
+		GameState.GameMode.HOME_CLOUD:
+			title = LocaleManager.text("mode_home_title")
+			description = LocaleManager.text("mode_home_description")
+		GameState.GameMode.SANDBOX:
+			title = LocaleManager.text("mode_sandbox_title")
+			description = LocaleManager.text("mode_sandbox_description")
 	var button: Button = Button.new()
 	button.custom_minimum_size = Vector2(610.0, 78.0)
 	button.text = title + "\n" + description
@@ -845,22 +991,31 @@ func _select_game_mode(mode: GameState.GameMode) -> void:
 	if GameState.sandbox_mode:
 		GameState.money = 999999999
 	mode_overlay.queue_free()
+	mode_overlay = null
 	player.controls_enabled = true
 	Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
-	_set_status("Режим активирован: " + GameState._mode_name())
+	_set_status(LocaleManager.text("mode_activated") + GameState._mode_name())
 	_refresh_hud()
 
 func _build_mobile_controls() -> void:
 	if ui_root == null:
 		return
 	var joystick: PanelContainer = PanelContainer.new()
-	joystick.position = Vector2(24.0, 560.0)
+	joystick.set_anchors_preset(Control.PRESET_BOTTOM_LEFT)
+	joystick.offset_left = 16.0
+	joystick.offset_top = -218.0
+	joystick.offset_right = 224.0
+	joystick.offset_bottom = -12.0
 	joystick.custom_minimum_size = Vector2(210.0, 210.0)
 	joystick.add_theme_stylebox_override("panel", _style_box(Color(0.02, 0.04, 0.065, 0.46), Color(0.12, 0.36, 0.48), 1, 105))
 	ui_root.add_child(joystick)
 	var grid: GridContainer = GridContainer.new()
 	grid.columns = 3
-	grid.position = Vector2(54.0, 584.0)
+	grid.set_anchors_preset(Control.PRESET_BOTTOM_LEFT)
+	grid.offset_left = 42.0
+	grid.offset_top = -176.0
+	grid.offset_right = 184.0
+	grid.offset_bottom = -28.0
 	grid.add_theme_constant_override("h_separation", 4)
 	grid.add_theme_constant_override("v_separation", 4)
 	ui_root.add_child(grid)
@@ -874,13 +1029,21 @@ func _build_mobile_controls() -> void:
 	grid.add_child(mobile_left)
 	grid.add_child(mobile_down)
 	grid.add_child(mobile_right)
-	mobile_sprint = _mobile_button("Бег")
+	mobile_sprint = _mobile_button(LocaleManager.text("sprint"))
 	mobile_sprint.custom_minimum_size = Vector2(74.0, 54.0)
-	mobile_sprint.position = Vector2(1180.0, 620.0)
+	mobile_sprint.set_anchors_preset(Control.PRESET_BOTTOM_RIGHT)
+	mobile_sprint.offset_left = -96.0
+	mobile_sprint.offset_top = -82.0
+	mobile_sprint.offset_right = -16.0
+	mobile_sprint.offset_bottom = -20.0
 	ui_root.add_child(mobile_sprint)
-	var mobile_interact: Button = _mobile_button("Взять")
+	mobile_interact = _mobile_button(LocaleManager.text("interact"))
 	mobile_interact.custom_minimum_size = Vector2(92.0, 54.0)
-	mobile_interact.position = Vector2(1076.0, 620.0)
+	mobile_interact.set_anchors_preset(Control.PRESET_BOTTOM_RIGHT)
+	mobile_interact.offset_left = -202.0
+	mobile_interact.offset_top = -82.0
+	mobile_interact.offset_right = -104.0
+	mobile_interact.offset_bottom = -20.0
 	ui_root.add_child(mobile_interact)
 	mobile_up.button_down.connect(func() -> void: player.mobile_move.y = -1.0)
 	mobile_up.button_up.connect(func() -> void: player.mobile_move.y = 0.0)
@@ -898,11 +1061,180 @@ func _build_mobile_controls() -> void:
 		grid.visible = false
 		mobile_sprint.visible = false
 		mobile_interact.visible = false
+	mobile_joystick = joystick
+	mobile_grid = grid
 
 func _cycle_graphics_quality() -> void:
 	var next_quality: int = (int(GraphicsManager.quality) + 1) % 4
 	GraphicsManager.set_quality(next_quality as GraphicsManager.Quality)
-	_set_status("Графический профиль: " + GraphicsManager.Quality.keys()[next_quality])
+	_set_status(LocaleManager.text("graphics_button") + ": " + GraphicsManager.Quality.keys()[next_quality])
+
+func _layout_ui() -> void:
+	if ui_root == null:
+		return
+	var viewport_size: Vector2 = get_viewport().get_visible_rect().size
+	var narrow: bool = viewport_size.x < 900.0
+	var panel_width: float = minf(920.0, viewport_size.x - 24.0)
+	var panel_height: float = minf(620.0, viewport_size.y - 24.0)
+	if panel != null:
+		var horizontal_margin: float = (viewport_size.x - panel_width) * 0.5
+		var vertical_margin: float = (viewport_size.y - panel_height) * 0.5
+		panel.offset_left = horizontal_margin
+		panel.offset_right = -horizontal_margin
+		panel.offset_top = vertical_margin
+		panel.offset_bottom = -vertical_margin
+	if mode_overlay != null and is_instance_valid(mode_overlay):
+		var mode_width: float = minf(660.0, viewport_size.x - 24.0)
+		var mode_height: float = minf(520.0, viewport_size.y - 24.0)
+		mode_overlay.offset_left = -mode_width * 0.5
+		mode_overlay.offset_right = mode_width * 0.5
+		mode_overlay.offset_top = -mode_height * 0.5
+		mode_overlay.offset_bottom = mode_height * 0.5
+		for child: Node in mode_overlay.find_children("*", "Button", true, false):
+			var mode_button: Button = child
+			mode_button.custom_minimum_size.x = minf(610.0, mode_width - 48.0)
+	if top_bar != null:
+		top_bar.position = Vector2(12.0, 12.0)
+		top_bar.custom_minimum_size.x = minf(650.0, viewport_size.x - 24.0)
+		hud.visible = not narrow
+		inventory_label.visible = not narrow
+	if settings_button != null:
+		settings_button.visible = true
+		settings_button.offset_left = -128.0 if narrow else -306.0
+		settings_button.offset_right = -12.0 if narrow else -190.0
+	if footer_label != null:
+		footer_label.visible = not narrow
+		footer_label.position = Vector2(18.0, viewport_size.y - 26.0)
+	if status_label != null:
+		status_label.position = Vector2(18.0, 144.0 if narrow else viewport_size.y - 54.0)
+		status_label.custom_minimum_size.x = minf(620.0, viewport_size.x - 36.0)
+	if quality_button_ref != null:
+		quality_button_ref.visible = viewport_size.x >= 760.0
+	if mobile_joystick != null:
+		var touch_mode: bool = DisplayServer.is_touchscreen_available() or narrow
+		mobile_joystick.visible = touch_mode
+		mobile_grid.visible = touch_mode
+		mobile_sprint.visible = touch_mode
+		mobile_interact.visible = touch_mode
+	if prompt != null and prompt.get_parent() is Control:
+		var prompt_card: Control = prompt.get_parent()
+		var prompt_width: float = minf(540.0, viewport_size.x - 24.0)
+		if narrow:
+			prompt_card.set_anchors_preset(Control.PRESET_CENTER_TOP)
+			prompt_card.offset_top = 82.0
+			prompt_card.offset_bottom = 132.0
+		else:
+			prompt_card.set_anchors_preset(Control.PRESET_CENTER_BOTTOM)
+			prompt_card.offset_top = -72.0
+			prompt_card.offset_bottom = -20.0
+		prompt_card.offset_left = -prompt_width * 0.5
+		prompt_card.offset_right = prompt_width * 0.5
+
+func _on_locale_changed(_locale: String) -> void:
+	if player != null:
+		player.mouse_sensitivity = LocaleManager.mouse_sensitivity
+		player.mobile_look_sensitivity = LocaleManager.touch_sensitivity
+	if settings_button != null:
+		settings_button.text = LocaleManager.text("settings_button")
+	if mobile_sprint != null:
+		mobile_sprint.text = LocaleManager.text("sprint")
+	if mobile_interact != null:
+		mobile_interact.text = LocaleManager.text("interact")
+	if prompt != null:
+		prompt.text = LocaleManager.text("move_hint")
+	if mode_overlay != null and is_instance_valid(mode_overlay):
+		reopen_mode_menu = active_panel == "settings"
+		mode_overlay.queue_free()
+		mode_overlay = null
+		if not reopen_mode_menu:
+			_show_mode_menu()
+	if active_panel == "settings":
+		_open_panel("settings")
+	_set_status(LocaleManager.text("settings_saved"))
+
+func _show_settings() -> void:
+	_add_title(LocaleManager.text("settings"))
+	var language_row: HBoxContainer = HBoxContainer.new()
+	panel_content.add_child(language_row)
+	var language_label: Label = Label.new()
+	language_label.text = LocaleManager.text("language")
+	language_label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	language_row.add_child(language_label)
+	var language_options: OptionButton = OptionButton.new()
+	language_options.add_item(LocaleManager.text("russian"))
+	language_options.set_item_metadata(0, "ru")
+	language_options.add_item(LocaleManager.text("english"))
+	language_options.set_item_metadata(1, "en")
+	language_options.select(LocaleManager.LOCALES.find(LocaleManager.locale))
+	language_options.item_selected.connect(func(index: int) -> void:
+		LocaleManager.set_locale(str(language_options.get_item_metadata(index)))
+	)
+	language_row.add_child(language_options)
+	var theme_row: HBoxContainer = HBoxContainer.new()
+	panel_content.add_child(theme_row)
+	var theme_label: Label = Label.new()
+	theme_label.text = LocaleManager.text("room_finish")
+	theme_label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	theme_row.add_child(theme_label)
+	var theme_options: OptionButton = OptionButton.new()
+	for index: int in range(LocaleManager.ROOM_THEMES.size()):
+		var theme_id: String = LocaleManager.ROOM_THEMES[index]
+		theme_options.add_item(LocaleManager.text("room_" + theme_id))
+		theme_options.set_item_metadata(index, theme_id)
+	theme_options.select(LocaleManager.ROOM_THEMES.find(LocaleManager.room_theme))
+	theme_options.item_selected.connect(func(index: int) -> void:
+		_on_room_theme_selected(str(theme_options.get_item_metadata(index)))
+	)
+	theme_row.add_child(theme_options)
+	_add_sensitivity_slider("mouse_sensitivity", LocaleManager.mouse_sensitivity, 0.0005, 0.006, 0.0001)
+	_add_sensitivity_slider("touch_sensitivity", LocaleManager.touch_sensitivity, 0.001, 0.012, 0.0002)
+	var hint: Label = Label.new()
+	hint.text = LocaleManager.text("settings_hint")
+	hint.add_theme_color_override("font_color", Color(0.48, 0.69, 0.8))
+	panel_content.add_child(hint)
+	_add_button(LocaleManager.text("close"), _close_panel)
+
+func _on_room_theme_selected(theme_id: String) -> void:
+	if LocaleManager.set_room_theme(theme_id):
+		_apply_room_theme()
+		_set_status(LocaleManager.text("room_" + theme_id))
+
+func _add_sensitivity_slider(key: String, current_value: float, minimum: float, maximum: float, step: float) -> void:
+	var setting_row: VBoxContainer = VBoxContainer.new()
+	setting_row.add_theme_constant_override("separation", 4)
+	panel_content.add_child(setting_row)
+	var label_row: HBoxContainer = HBoxContainer.new()
+	setting_row.add_child(label_row)
+	var label: Label = Label.new()
+	label.text = LocaleManager.text(key)
+	label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	label_row.add_child(label)
+	var value_label: Label = Label.new()
+	var value_ratio: float = current_value / (0.002 if key == "mouse_sensitivity" else 0.004)
+	value_label.text = LocaleManager.text("mouse_value") % value_ratio
+	label_row.add_child(value_label)
+	var slider: HSlider = HSlider.new()
+	slider.min_value = minimum
+	slider.max_value = maximum
+	slider.step = step
+	slider.value = current_value
+	slider.custom_minimum_size.y = 36.0
+	slider.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	slider.value_changed.connect(func(value: float) -> void:
+		var ratio: float = value / (0.002 if key == "mouse_sensitivity" else 0.004)
+		value_label.text = LocaleManager.text("mouse_value") % ratio
+		if key == "mouse_sensitivity":
+			LocaleManager.set_mouse_sensitivity(value)
+			player.mouse_sensitivity = value
+		else:
+			LocaleManager.set_touch_sensitivity(value)
+			player.mobile_look_sensitivity = value
+	)
+	slider.drag_ended.connect(func(_value_changed: bool) -> void:
+		LocaleManager.save_settings()
+	)
+	slider.focus_exited.connect(LocaleManager.save_settings)
+	setting_row.add_child(slider)
 
 func _mobile_button(text: String) -> Button:
 	var button: Button = Button.new()
@@ -943,6 +1275,8 @@ func _style_box(background: Color, border: Color, border_width: int, radius: int
 
 func _open_panel(panel_name: String) -> void:
 	active_panel = panel_name
+	if panel_name == "settings" and mode_overlay != null and is_instance_valid(mode_overlay):
+		mode_overlay.visible = false
 	panel.visible = true
 	dimmer.visible = true
 	prompt.get_parent().visible = false
@@ -952,6 +1286,8 @@ func _open_panel(panel_name: String) -> void:
 		"orders": panel_title.text = "CONTRACT TERMINAL"
 		"diagnostics": panel_title.text = "RACK TELEMETRY"
 		"cabling": panel_title.text = "FABRIC ROUTING"
+		"client": panel_title.text = LocaleManager.text("client_title")
+		"settings": panel_title.text = LocaleManager.text("settings").to_upper()
 	player.controls_enabled = false
 	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
 	_clear_panel()
@@ -961,14 +1297,24 @@ func _open_panel(panel_name: String) -> void:
 		"orders": _show_order()
 		"diagnostics": _show_diagnostics()
 		"cabling": _show_cabling()
+		"client": _show_client_dialogue()
+		"settings": _show_settings()
 
 func _close_panel() -> void:
 	panel.visible = false
 	dimmer.visible = false
 	prompt.get_parent().visible = true
 	active_panel = ""
-	player.controls_enabled = true
-	Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
+	if reopen_mode_menu:
+		reopen_mode_menu = false
+		_show_mode_menu()
+	elif mode_overlay != null and is_instance_valid(mode_overlay):
+		mode_overlay.visible = true
+		player.controls_enabled = false
+		Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
+	else:
+		player.controls_enabled = true
+		Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
 
 func _clear_panel() -> void:
 	for child: Node in panel_content.get_children():
@@ -989,9 +1335,10 @@ func _add_button(text: String, callback: Callable) -> void:
 	panel_content.add_child(button)
 
 func _show_shop() -> void:
-	_add_title("Каталог оборудования")
+	var compact_layout: bool = get_viewport().get_visible_rect().size.x < 760.0
+	_add_title(LocaleManager.text("shop_catalog"))
 	var money: Label = Label.new()
-	money.text = "Доступно %s cr  /  Новые детали добавляются в инвентарь после покупки." % GameState.money
+	money.text = LocaleManager.text("shop_available") % GameState.money
 	money.add_theme_color_override("font_color", Color(0.52, 0.72, 0.82))
 	panel_content.add_child(money)
 	var scroll: ScrollContainer = ScrollContainer.new()
@@ -1005,12 +1352,12 @@ func _show_shop() -> void:
 		var card: PanelContainer = PanelContainer.new()
 		card.add_theme_stylebox_override("panel", _style_box(Color(0.04, 0.067, 0.1), Color(0.1, 0.21, 0.29), 1, 9))
 		list.add_child(card)
-		var row: HBoxContainer = HBoxContainer.new()
+		var row: BoxContainer = VBoxContainer.new() if compact_layout else HBoxContainer.new()
 		row.add_theme_constant_override("separation", 12)
 		card.add_child(row)
 		var icon: TextureRect = TextureRect.new()
 		icon.texture = ASSET_FACTORY.make_icon(component)
-		icon.custom_minimum_size = Vector2(72.0, 72.0)
+		icon.custom_minimum_size = Vector2(56.0, 56.0) if compact_layout else Vector2(72.0, 72.0)
 		icon.expand_mode = TextureRect.EXPAND_FIT_WIDTH_PROPORTIONAL
 		icon.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
 		row.add_child(icon)
@@ -1029,7 +1376,7 @@ func _show_shop() -> void:
 		details.add_child(item_specs)
 		var button: Button = Button.new()
 		button.text = "%s cr  /  BUY" % component.price
-		button.custom_minimum_size = Vector2(146.0, 42.0)
+		button.custom_minimum_size = Vector2(0.0 if compact_layout else 146.0, 48.0 if compact_layout else 42.0)
 		button.pressed.connect(_purchase.bind(component.id))
 		row.add_child(button)
 	_add_button("Закрыть", _close_panel)
@@ -1156,26 +1503,27 @@ func _spawn_physical_component(component: ComponentDataScript) -> RigidBody3D:
 	return item
 
 func _show_build() -> void:
-	_add_title("Конфигурация сервера")
+	var compact_layout: bool = get_viewport().get_visible_rect().size.x < 760.0
+	_add_title(LocaleManager.text("build_configuration"))
 	var hint: Label = Label.new()
-	hint.text = "Выбери компонент в каждом слоте. Совместимость и лимиты питания проверяются автоматически."
+	hint.text = LocaleManager.text("build_hint")
 	hint.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	hint.add_theme_color_override("font_color", Color(0.52, 0.72, 0.82))
 	panel_content.add_child(hint)
 	var sequence: HBoxContainer = HBoxContainer.new()
 	panel_content.add_child(sequence)
 	var paste_button: Button = Button.new()
-	paste_button.text = "Нанести термопасту (%s)" % GameState.thermal_paste
+	paste_button.text = LocaleManager.text("apply_thermal_paste") % GameState.thermal_paste
 	paste_button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	paste_button.pressed.connect(_apply_thermal_paste)
 	sequence.add_child(paste_button)
 	var fastener_button: Button = Button.new()
-	fastener_button.text = "Закрепить крепёж (%s)" % GameState.server_build.fasteners_installed
+	fastener_button.text = LocaleManager.text("fasteners") % GameState.server_build.fasteners_installed
 	fastener_button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	fastener_button.pressed.connect(_install_fasteners)
 	sequence.add_child(fastener_button)
 	var steps_label: Label = Label.new()
-	steps_label.text = "Этапы: " + (" → ".join(GameState.server_build.assembly_steps) if not GameState.server_build.assembly_steps.is_empty() else "корпус не собран")
+	steps_label.text = LocaleManager.text("assembly_steps") + (" → ".join(GameState.server_build.assembly_steps) if not GameState.server_build.assembly_steps.is_empty() else LocaleManager.text("empty_case"))
 	steps_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	steps_label.add_theme_font_size_override("font_size", 11)
 	panel_content.add_child(steps_label)
@@ -1196,15 +1544,15 @@ func _show_build() -> void:
 		card.add_child(row)
 		var current_id: String = GameState.server_build.get_part_id(slot_name)
 		var label: Label = Label.new()
-		label.text = "%s  /  %s" % [slot_name.to_upper(), ComponentDatabase.get_component(current_id).display_name if current_id != "" and ComponentDatabase.get_component(current_id) != null else "EMPTY"]
-		label.custom_minimum_size.x = 280.0
+		label.text = "%s  /  %s" % [slot_name.to_upper(), ComponentDatabase.get_component(current_id).display_name if current_id != "" and ComponentDatabase.get_component(current_id) != null else LocaleManager.text("empty_slot")]
+		label.custom_minimum_size.x = 96.0 if compact_layout else 280.0
 		label.add_theme_font_size_override("font_size", 12)
 		label.add_theme_color_override("font_color", Color(0.72, 0.85, 0.92))
 		row.add_child(label)
 		var options: OptionButton = OptionButton.new()
 		options.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		options.custom_minimum_size.x = 280.0
-		options.add_item("Установить из инвентаря")
+		options.custom_minimum_size.x = 128.0 if compact_layout else 280.0
+		options.add_item(LocaleManager.text("install_from_inventory"))
 		options.set_item_metadata(0, "")
 		var item_index: int = 1
 		for component: ComponentDataScript in ComponentDatabase.get_all_components():
@@ -1216,17 +1564,17 @@ func _show_build() -> void:
 		row.add_child(options)
 		if current_id != "":
 			var remove_button: Button = Button.new()
-			remove_button.text = "Снять"
+			remove_button.text = LocaleManager.text("remove_part")
 			remove_button.pressed.connect(_remove_part.bind(slot_name))
 			row.add_child(remove_button)
 	var result: Dictionary = CompatibilityEngineScript.validate(GameState.server_build, ComponentDatabase)
 	var check: Label = Label.new()
-	check.text = "Текущий статус: " + ("совместимо" if result["valid"] else "нужна проверка; ошибок: %s" % result["errors"].size())
+	check.text = LocaleManager.text("build_status") + (LocaleManager.text("compatible") if result["valid"] else LocaleManager.text("needs_validation") % result["errors"].size())
 	check.add_theme_color_override("font_color", Color(0.55, 0.9, 0.68) if result["valid"] else Color(1.0, 0.72, 0.45))
 	panel_content.add_child(check)
-	_add_button("ТЕСТИРОВАТЬ СБОРКУ", _run_test)
-	_add_button("УСТАНОВИТЬ СЕРВЕР В СТОЙКУ", _install_server_to_rack)
-	_add_button("Закрыть", _close_panel)
+	_add_button(LocaleManager.text("run_build_test"), _run_test)
+	_add_button(LocaleManager.text("install_rack"), _install_server_to_rack)
+	_add_button(LocaleManager.text("close"), _close_panel)
 
 func _apply_thermal_paste() -> void:
 	if GameState.server_build.thermal_paste_applied:
@@ -1519,22 +1867,80 @@ func _add_visual_cable(source: String, destination: String, cable_type: String) 
 	add_child(cable)
 
 func _show_diagnostics() -> void:
-	_add_title("СТОЙКА / диагностика")
+	_add_title(LocaleManager.text("diagnostics_title"))
 	var explanation: Label = Label.new()
-	explanation.text = "Установи сервер на рабочем столе и запусти POST и нагрузочный тест. После успешной проверки можно сдавать заказ в терминале."
+	explanation.text = LocaleManager.text("diagnostics_explain")
 	explanation.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	panel_content.add_child(explanation)
-	_add_button("ЗАПУСТИТЬ ДИАГНОСТИКУ", _run_test)
-	_add_button("Закрыть", _close_panel)
+	_add_button(LocaleManager.text("start_diagnostics"), _run_test)
+	_add_button(LocaleManager.text("close"), _close_panel)
+
+func _show_client_dialogue() -> void:
+	_add_title(LocaleManager.text("client_title"))
+	var order: OrderDataScript = OrderManager.get_order(GameState.active_order_id)
+	var dialogue: Label = Label.new()
+	dialogue.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	dialogue.custom_minimum_size.y = 150.0
+	dialogue.add_theme_font_size_override("font_size", 17)
+	dialogue.add_theme_color_override("font_color", Color(0.78, 0.9, 0.96))
+	if client_delivery_complete:
+		dialogue.text = LocaleManager.text("client_delivered")
+	elif order == null:
+		dialogue.text = LocaleManager.text("client_no_order")
+	else:
+		dialogue.text = LocaleManager.text("client_welcome") % [order.client_name, order.title]
+	panel_content.add_child(dialogue)
+	var action_card: PanelContainer = PanelContainer.new()
+	action_card.add_theme_stylebox_override("panel", _style_box(Color(0.035, 0.065, 0.095), Color(0.11, 0.42, 0.54), 1, 12))
+	panel_content.add_child(action_card)
+	var action_column: VBoxContainer = VBoxContainer.new()
+	action_column.add_theme_constant_override("separation", 10)
+	action_card.add_child(action_column)
+	var client_status: Label = Label.new()
+	client_status.text = LocaleManager.text("client_title") + "  /  " + (order.client_name if order != null else "—")
+	client_status.add_theme_color_override("font_color", Color(0.48, 0.83, 0.93))
+	action_column.add_child(client_status)
+	var contracts_button: Button = Button.new()
+	contracts_button.text = LocaleManager.text("client_contracts")
+	contracts_button.custom_minimum_size.y = 48.0
+	contracts_button.pressed.connect(_open_panel.bind("orders"))
+	action_column.add_child(contracts_button)
+	var handoff_button: Button = Button.new()
+	handoff_button.text = LocaleManager.text("client_deliver")
+	handoff_button.custom_minimum_size.y = 52.0
+	handoff_button.disabled = order == null or client_delivery_complete
+	handoff_button.pressed.connect(_deliver_to_client)
+	action_column.add_child(handoff_button)
+	_add_button(LocaleManager.text("client_leave"), _close_panel)
+
+func _deliver_to_client() -> void:
+	var order: OrderDataScript = OrderManager.get_order(GameState.active_order_id)
+	if order == null:
+		_set_status(LocaleManager.text("client_no_order"))
+		_open_panel("client")
+		return
+	var result: Dictionary = OrderManager.evaluate(GameState.server_build)
+	if not result["success"]:
+		_set_status(LocaleManager.text("client_order_failed") + str(result["reason"]))
+		_open_panel("client")
+		return
+	if not OrderManager.complete_order():
+		_set_status(LocaleManager.text("client_order_failed") + "POST")
+		_open_panel("client")
+		return
+	client_delivery_complete = true
+	_set_status(LocaleManager.text("client_delivered_status") + order.client_name)
+	_refresh_hud()
+	_open_panel("client")
 
 func _show_order() -> void:
 	if OrderManager.get_order(GameState.active_order_id) == null:
 		OrderManager.select_order(ORDER_ID)
-	_add_title("Контракты и техническое задание")
+	_add_title(LocaleManager.text("orders_title"))
 	var selector_row: HBoxContainer = HBoxContainer.new()
 	panel_content.add_child(selector_row)
 	var selector_label: Label = Label.new()
-	selector_label.text = "ДОСТУПНЫЕ КОНТРАКТЫ"
+	selector_label.text = LocaleManager.text("available_contracts")
 	selector_label.custom_minimum_size.x = 220.0
 	selector_label.add_theme_color_override("font_color", Color(0.48, 0.69, 0.8))
 	selector_row.add_child(selector_label)
@@ -1554,19 +1960,19 @@ func _show_order() -> void:
 
 	var order: OrderDataScript = OrderManager.get_order(GameState.active_order_id)
 	if order == null:
-		_set_status("Нет доступных контрактов.")
+		_set_status(LocaleManager.text("no_contracts"))
 		return
-	var requirements: String = "CPU score %s+   /   RAM %s GB+   /   Disk %s GB+   /   Network %s Mbps+" % [
+	var requirements: String = LocaleManager.text("req_cpu") % [
 		order.min_cpu_score, order.min_ram_gb, order.min_storage_gb, order.min_network_mbps
 	]
 	if order.min_memory_bandwidth_gbps > 0:
-		requirements += "\nMemory bandwidth %s GB/s+" % order.min_memory_bandwidth_gbps
+		requirements += LocaleManager.text("req_memory_bandwidth") % order.min_memory_bandwidth_gbps
 	if order.requires_accelerator:
-		requirements += "\nAccelerator HBM %s GB+   /   AI compute %s TFLOPS+" % [
+		requirements += LocaleManager.text("req_accelerator") % [
 			order.min_accelerator_memory_gb, order.min_tensor_tflops
 		]
 	var details: Label = Label.new()
-	details.text = "%s\nКлиент: %s\n\n%s\n\n%s\nPower cap %s W   /   Budget %s CR\nReward %s CR   /   XP %s   /   Reputation +%s   /   Due in %s days" % [
+	details.text = LocaleManager.text("contract_details") % [
 		order.title, order.client_name, order.description, requirements, order.max_power_watts,
 		order.budget, order.reward, order.xp_reward, order.reputation_reward, order.deadline_days
 	]
@@ -1578,11 +1984,13 @@ func _show_order() -> void:
 	card.add_theme_stylebox_override("panel", _style_box(Color(0.04, 0.07, 0.1), Color(0.12, 0.26, 0.35), 1, 10))
 	panel_content.add_child(card)
 	card.add_child(details)
-	_add_button("ПРИНЯТЬ КОНТРАКТ  /  %s" % order.title, func() -> void:
+	_add_button(LocaleManager.text("accept_contract") % order.title, func() -> void:
 		OrderManager.select_order(order.id)
-		_set_status("Контракт принят: " + order.title)
+		client_delivery_complete = false
+		_refresh_client_nameplate()
+		_set_status(LocaleManager.text("contract_accepted") + order.title)
 	)
-	_add_button("Проверить и сдать сервер", _submit_order)
+	_add_button(LocaleManager.text("submit_server"), _submit_order)
 	var save_row: HBoxContainer = HBoxContainer.new()
 	panel_content.add_child(save_row)
 	var save_button: Button = Button.new()
@@ -1601,7 +2009,15 @@ func _select_contract(index: int, contracts: OptionButton) -> void:
 	var order_id: String = str(contracts.get_item_metadata(index))
 	if order_id != "":
 		OrderManager.select_order(order_id)
+		client_delivery_complete = false
+		_refresh_client_nameplate()
 		_open_panel("orders")
+
+func _refresh_client_nameplate() -> void:
+	if client_nameplate == null:
+		return
+	var order: OrderDataScript = OrderManager.get_order(GameState.active_order_id)
+	client_nameplate.text = order.client_name if order != null else "CLIENT SERVICES"
 
 func _submit_order() -> void:
 	var result: Dictionary = OrderManager.evaluate(GameState.server_build)

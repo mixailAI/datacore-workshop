@@ -9,6 +9,7 @@ run/main_scene="res://scenes/main.tscn"
 [autoload]
 
 EventBus="*res://autoload/event_bus.gd"
+LocaleManager="*res://autoload/locale_manager.gd"
 GameState="*res://autoload/game_state.gd"
 ComponentDatabase="*res://autoload/component_database.gd"
 EconomyManager="*res://autoload/economy_manager.gd"

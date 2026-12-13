@@ -38,6 +38,12 @@ func _mesh_vertex_count(node: Node) -> int:
 
 func _ready() -> void:
 	await get_tree().process_frame
+	var current_locale: String = LocaleManager.locale
+	LocaleManager.locale = "ru"
+	assert(LocaleManager.text("settings") == "Настройки", "Russian settings labels must be available")
+	LocaleManager.locale = "en"
+	assert(LocaleManager.text("settings") == "Settings", "English settings labels must be available")
+	LocaleManager.locale = current_locale
 	var build: ServerBuildScript = ServerBuildScript.new()
 	build.parts = {
 		"chassis": "chassis_atlas",

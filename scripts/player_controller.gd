@@ -16,6 +16,8 @@ var hold_distance: float = 2.0
 var mobile_look_sensitivity: float = 0.004
 
 func _ready() -> void:
+	mouse_sensitivity = LocaleManager.mouse_sensitivity
+	mobile_look_sensitivity = LocaleManager.touch_sensitivity
 	Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
 
 func _unhandled_input(event: InputEvent) -> void:

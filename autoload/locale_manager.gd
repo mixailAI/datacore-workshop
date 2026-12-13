@@ -1,0 +1,158 @@
+extends Node
+
+signal locale_changed(locale: String)
+
+const SETTINGS_PATH: String = "user://workshop_settings.cfg"
+const LOCALES: Array[String] = ["ru", "en"]
+const ROOM_THEMES: Array[String] = ["polar", "amber", "violet"]
+const STRINGS: Dictionary = {
+	"settings": ["Настройки", "Settings"],
+	"language": ["Язык", "Language"],
+	"russian": ["Русский", "Russian"],
+	"english": ["Английский", "English"],
+	"mouse_sensitivity": ["Чувствительность мыши", "Mouse sensitivity"],
+	"touch_sensitivity": ["Чувствительность сенсорного обзора", "Touch look sensitivity"],
+	"settings_hint": ["Настройки сохраняются автоматически.", "Settings are saved automatically."],
+	"close": ["Закрыть", "Close"],
+	"settings_button": ["НАСТРОЙКИ", "SETTINGS"],
+	"graphics_button": ["ГРАФИКА", "GRAPHICS"],
+	"move_hint": ["WASD — движение  |  Shift — бег  |  мышь — обзор  |  E — взаимодействие", "WASD — move  |  Shift — sprint  |  mouse — look  |  E — interact"],
+	"pick_up": ["[E/F] взять: ", "[E/F] pick up: "],
+	"put_down": ["[E/F] положить: ", "[E/F] put down: "],
+	"walk": ["WASD — ходить", "WASD — move"],
+	"sprint": ["Бег", "Sprint"],
+	"interact": ["ВЗЯТЬ", "INTERACT"],
+	"mode_subtitle": ["Выберите свой профиль запуска", "Choose your operation profile"],
+	"mode_free_title": ["СВОБОДНАЯ СЕТЬ", "OPEN NETWORK"],
+	"mode_free_description": ["Свободная работа с комплектующими, заказами и серверными стойками.", "Work freely with components, contracts, and server racks."],
+	"mode_supply_title": ["ЦЕНТРАЛЬНЫЙ СКЛАД", "SUPPLY HUB"],
+	"mode_supply_description": ["Экономическая система поставок, резерваций и расширения торговой сети.", "Manage supply contracts, reservations, and vendor expansion."],
+	"mode_home_title": ["ДОМАШНЯЯ ФАБРИКА", "HOME CLOUD"],
+	"mode_home_description": ["Стройте серверы, стойки и цифровую инфраструктуру у себя дома.", "Build servers, racks, and digital infrastructure at home."],
+	"mode_sandbox_title": ["ТИХАЯ МАСТЕРСКАЯ", "WORKSHOP SANDBOX"],
+	"mode_sandbox_description": ["Песочница для сборки и тестов без ограничений экономики.", "Assemble and test freely without economic limits."],
+	"mode_activated": ["Режим активирован: ", "Operation started: "],
+	"contract_terminal": ["CONTRACT TERMINAL", "CONTRACT TERMINAL"],
+	"workshop_console": ["WORKSHOP CONSOLE", "WORKSHOP CONSOLE"],
+	"assembly_bay": ["ASSEMBLY BAY", "ASSEMBLY BAY"],
+	"supply_network": ["SUPPLY NETWORK", "SUPPLY NETWORK"],
+	"rack_telemetry": ["RACK TELEMETRY", "RACK TELEMETRY"],
+	"fabric_routing": ["FABRIC ROUTING", "FABRIC ROUTING"],
+	"settings_saved": ["Настройки сохранены", "Settings saved"],
+	"mouse_value": ["%.2f×", "%.2f×"],
+	"touch_value": ["%.2f×", "%.2f×"],
+	"talk_prompt": ["[E] поговорить", "[E] talk"],
+	"client_title": ["СТОЙКА ВЫДАЧИ", "CLIENT HANDOFF"],
+	"client_welcome": ["«Здравствуйте! Я %s. Жду систему по заказу „%s“.»", "“Hello! I'm %s. I'm here to collect the system for “%s”.”"],
+	"client_no_order": ["«Пока нет активного заказа. Посмотрите доступные контракты в терминале.»", "“There isn't an active contract yet. Browse available work at the terminal.”"],
+	"client_delivered": ["«Отлично, сервер прошёл проверку. Спасибо за работу!»", "“Excellent, the server passed inspection. Thank you for the great work!”"],
+	"client_contracts": ["Обсудить контракты", "Review contracts"],
+	"client_deliver": ["Передать готовый сервер", "Hand over completed server"],
+	"client_leave": ["Вернуться в мастерскую", "Back to workshop"],
+	"client_delivered_status": ["Заказ передан клиенту: ", "Order handed over to client: "],
+	"client_order_failed": ["Пока не могу принять сервер: ", "I can't accept the server yet: "],
+	"room_finish": ["Оформление мастерской", "Workshop finish"],
+	"room_polar": ["Полярный техноцентр", "Polar operations"],
+	"room_amber": ["Тёплый индустриальный", "Warm industrial"],
+	"room_violet": ["Ночная лаборатория", "Night laboratory"],
+	"shop_catalog": ["Каталог оборудования", "Equipment catalogue"],
+	"shop_available": ["Доступно %s cr  /  Новые детали добавляются в инвентарь после покупки.", "%s cr available  /  New parts are added to your inventory after purchase."],
+	"build_configuration": ["Конфигурация сервера", "Server configuration"],
+	"build_hint": ["Выбери компонент в каждом слоте. Совместимость и лимиты питания проверяются автоматически.", "Choose a component for each slot. Compatibility and power limits are checked automatically."],
+	"apply_thermal_paste": ["Нанести термопасту (%s)", "Apply thermal paste (%s)"],
+	"fasteners": ["Закрепить крепёж (%s)", "Install fasteners (%s)"],
+	"assembly_steps": ["Этапы: ", "Assembly steps: "],
+	"empty_case": ["корпус не собран", "chassis not assembled"],
+	"empty_slot": ["ПУСТО", "EMPTY"],
+	"install_from_inventory": ["Установить из инвентаря", "Install from inventory"],
+	"remove_part": ["Снять", "Remove"],
+	"build_status": ["Текущий статус: ", "Current status: "],
+	"compatible": ["совместимо", "compatible"],
+	"needs_validation": ["нужна проверка; ошибок: %s", "needs attention; errors: %s"],
+	"run_build_test": ["ТЕСТИРОВАТЬ СБОРКУ", "TEST BUILD"],
+	"install_rack": ["УСТАНОВИТЬ СЕРВЕР В СТОЙКУ", "INSTALL SERVER IN RACK"],
+	"orders_title": ["Контракты и техническое задание", "Contracts and work orders"],
+	"available_contracts": ["ДОСТУПНЫЕ КОНТРАКТЫ", "AVAILABLE CONTRACTS"],
+	"no_contracts": ["Нет доступных контрактов.", "No contracts available."],
+	"accept_contract": ["ПРИНЯТЬ КОНТРАКТ  /  %s", "ACCEPT CONTRACT  /  %s"],
+	"submit_server": ["Проверить и сдать сервер", "Validate and submit server"],
+	"contract_accepted": ["Контракт принят: ", "Contract accepted: "],
+	"req_cpu": ["CPU оценка %s+   /   RAM %s ГБ+   /   Диск %s ГБ+   /   Сеть %s Мбит/с+", "CPU score %s+   /   RAM %s GB+   /   Disk %s GB+   /   Network %s Mbps+"],
+	"req_memory_bandwidth": ["\nПропускная способность памяти %s ГБ/с+", "\nMemory bandwidth %s GB/s+"],
+	"req_accelerator": ["\nУскоритель HBM %s ГБ+   /   AI-производительность %s TFLOPS+", "\nAccelerator HBM %s GB+   /   AI compute %s TFLOPS+"],
+	"contract_details": ["%s\nКлиент: %s\n\n%s\n\n%s\nЛимит питания %s Вт   /   Бюджет %s CR\nНаграда %s CR   /   XP %s   /   Репутация +%s   /   Срок %s дн.", "%s\nClient: %s\n\n%s\n\n%s\nPower cap %s W   /   Budget %s CR\nReward %s CR   /   XP %s   /   Reputation +%s   /   Due in %s days"],
+	"diagnostics_title": ["СТОЙКА / диагностика", "RACK / diagnostics"],
+	"diagnostics_explain": ["Установи сервер на рабочем столе и запусти POST и нагрузочный тест. После успешной проверки можно сдавать заказ в терминале.", "Place a server on the workbench and run POST and stress tests. Submit the order after it passes."],
+	"start_diagnostics": ["ЗАПУСТИТЬ ДИАГНОСТИКУ", "RUN DIAGNOSTICS"]
+}
+
+var locale: String = "ru"
+var room_theme: String = "polar"
+var mouse_sensitivity: float = 0.002
+var touch_sensitivity: float = 0.004
+
+func _ready() -> void:
+	var config: ConfigFile = ConfigFile.new()
+	var error: Error = config.load(SETTINGS_PATH)
+	if error != OK and error != ERR_FILE_NOT_FOUND:
+		push_warning("Could not read settings file: %s" % error_string(error))
+	if error == OK:
+		var saved_locale: String = str(config.get_value("accessibility", "locale", "ru"))
+		if saved_locale in LOCALES:
+			locale = saved_locale
+		var saved_theme: String = str(config.get_value("appearance", "room_theme", "polar"))
+		if saved_theme in ROOM_THEMES:
+			room_theme = saved_theme
+		mouse_sensitivity = _clamp_sensitivity(config.get_value("controls", "mouse_sensitivity", 0.002), 0.002)
+		touch_sensitivity = _clamp_sensitivity(config.get_value("controls", "touch_sensitivity", 0.004), 0.004)
+
+func text(key: String) -> String:
+	var entry: Variant = STRINGS.get(key)
+	if not entry is Array or entry.size() != LOCALES.size():
+		push_warning("Missing locale string: " + key)
+		return key
+	return str(entry[LOCALES.find(locale)])
+
+func set_locale(value: String) -> bool:
+	if value not in LOCALES:
+		push_error("Unsupported locale: " + value)
+		return false
+	locale = value
+	_save()
+	locale_changed.emit(locale)
+	return true
+
+func set_mouse_sensitivity(value: float) -> void:
+	mouse_sensitivity = clampf(value, 0.0005, 0.006)
+
+func set_touch_sensitivity(value: float) -> void:
+	touch_sensitivity = clampf(value, 0.001, 0.012)
+
+func save_settings() -> void:
+	_save()
+
+func set_room_theme(value: String) -> bool:
+	if value not in ROOM_THEMES:
+		push_error("Unsupported room finish: " + value)
+		return false
+	room_theme = value
+	_save()
+	return true
+
+func _save() -> void:
+	var config: ConfigFile = ConfigFile.new()
+	config.set_value("accessibility", "locale", locale)
+	config.set_value("appearance", "room_theme", room_theme)
+	config.set_value("controls", "mouse_sensitivity", mouse_sensitivity)
+	config.set_value("controls", "touch_sensitivity", touch_sensitivity)
+	var error: Error = config.save(SETTINGS_PATH)
+	if error != OK:
+		push_error("Could not save settings: %s" % error_string(error))
+
+func _clamp_sensitivity(value: Variant, fallback: float) -> float:
+	if not (value is float or value is int):
+		return fallback
+	var number: float = float(value)
+	if not is_finite(number):
+		return fallback
+	return clampf(number, 0.0005, 0.012)
