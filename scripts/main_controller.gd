@@ -177,7 +177,7 @@ func _build_room() -> void:
 	env.ssao_enabled = true
 	env.ssao_radius = 1.8
 	env.ssao_intensity = 1.65
-	env.ssr_enabled = true
+	env.ssr_enabled = RenderingServer.get_current_rendering_method() == "forward_plus"
 	env.ssr_max_steps = 32
 	env.ssr_fade_in = 0.08
 	env.ssr_fade_out = 0.28
