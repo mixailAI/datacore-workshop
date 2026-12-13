@@ -5,6 +5,7 @@ signal locale_changed(locale: String)
 const SETTINGS_PATH: String = "user://workshop_settings.cfg"
 const LOCALES: Array[String] = ["ru", "en"]
 const ROOM_THEMES: Array[String] = ["polar", "amber", "violet"]
+const ROOM_LAYOUTS: Array[String] = ["workshop", "operations_hall", "clean_lab"]
 const STRINGS: Dictionary = {
 	"settings": ["Настройки", "Settings"],
 	"language": ["Язык", "Language"],
@@ -32,12 +33,21 @@ const STRINGS: Dictionary = {
 	"mode_sandbox_title": ["ТИХАЯ МАСТЕРСКАЯ", "WORKSHOP SANDBOX"],
 	"mode_sandbox_description": ["Песочница для сборки и тестов без ограничений экономики.", "Assemble and test freely without economic limits."],
 	"mode_activated": ["Режим активирован: ", "Operation started: "],
-	"contract_terminal": ["CONTRACT TERMINAL", "CONTRACT TERMINAL"],
-	"workshop_console": ["WORKSHOP CONSOLE", "WORKSHOP CONSOLE"],
-	"assembly_bay": ["ASSEMBLY BAY", "ASSEMBLY BAY"],
-	"supply_network": ["SUPPLY NETWORK", "SUPPLY NETWORK"],
-	"rack_telemetry": ["RACK TELEMETRY", "RACK TELEMETRY"],
-	"fabric_routing": ["FABRIC ROUTING", "FABRIC ROUTING"],
+	"mode_free_name": ["Свободная сеть", "Open network"],
+	"mode_supply_name": ["Центральный склад", "Supply hub"],
+	"mode_home_name": ["Домашняя фабрика", "Home cloud"],
+	"mode_sandbox_name": ["Тихая мастерская", "Workshop sandbox"],
+	"station_shop": ["Каталог поставщика", "Parts supplier"],
+	"station_bench": ["Сборочный стол", "Assembly workbench"],
+	"station_terminal": ["Терминал заказов", "Contract terminal"],
+	"station_rack": ["Стойка / диагностика", "Rack / diagnostics"],
+	"contract_terminal": ["ТЕРМИНАЛ ЗАКАЗОВ", "CONTRACT TERMINAL"],
+	"workshop_console": ["КОНСОЛЬ МАСТЕРСКОЙ", "WORKSHOP CONSOLE"],
+	"assembly_bay": ["СБОРОЧНАЯ ЗОНА", "ASSEMBLY BAY"],
+	"supply_network": ["СЕТЬ ПОСТАВОК", "SUPPLY NETWORK"],
+	"rack_telemetry": ["ТЕЛЕМЕТРИЯ СТОЙКИ", "RACK TELEMETRY"],
+	"fabric_routing": ["СЕТЕВАЯ КОММУТАЦИЯ", "FABRIC ROUTING"],
+	"operation_select": ["DATACORE  //  ВЫБОР РЕЖИМА", "DATACORE  //  SELECT OPERATION"],
 	"settings_saved": ["Настройки сохранены", "Settings saved"],
 	"mouse_value": ["%.2f×", "%.2f×"],
 	"touch_value": ["%.2f×", "%.2f×"],
@@ -55,6 +65,11 @@ const STRINGS: Dictionary = {
 	"room_polar": ["Полярный техноцентр", "Polar operations"],
 	"room_amber": ["Тёплый индустриальный", "Warm industrial"],
 	"room_violet": ["Ночная лаборатория", "Night laboratory"],
+	"room_layout": ["Планировка помещения", "Room layout"],
+	"layout_workshop": ["Мастерская", "Workshop"],
+	"layout_operations_hall": ["Серверный зал", "Server hall"],
+	"layout_clean_lab": ["Чистая лаборатория", "Clean laboratory"],
+	"room_variations_hint": ["Планировка меняет расположение рабочих зон и архитектурные элементы зала.", "Layout changes workstation positions and room architecture."],
 	"shop_catalog": ["Каталог оборудования", "Equipment catalogue"],
 	"shop_available": ["Доступно %s cr  /  Новые детали добавляются в инвентарь после покупки.", "%s cr available  /  New parts are added to your inventory after purchase."],
 	"build_configuration": ["Конфигурация сервера", "Server configuration"],
@@ -88,6 +103,7 @@ const STRINGS: Dictionary = {
 
 var locale: String = "ru"
 var room_theme: String = "polar"
+var room_layout: String = "workshop"
 var mouse_sensitivity: float = 0.002
 var touch_sensitivity: float = 0.004
 
@@ -103,6 +119,9 @@ func _ready() -> void:
 		var saved_theme: String = str(config.get_value("appearance", "room_theme", "polar"))
 		if saved_theme in ROOM_THEMES:
 			room_theme = saved_theme
+		var saved_layout: String = str(config.get_value("appearance", "room_layout", "workshop"))
+		if saved_layout in ROOM_LAYOUTS:
+			room_layout = saved_layout
 		mouse_sensitivity = _clamp_sensitivity(config.get_value("controls", "mouse_sensitivity", 0.002), 0.002)
 		touch_sensitivity = _clamp_sensitivity(config.get_value("controls", "touch_sensitivity", 0.004), 0.004)
 
@@ -139,10 +158,19 @@ func set_room_theme(value: String) -> bool:
 	_save()
 	return true
 
+func set_room_layout(value: String) -> bool:
+	if value not in ROOM_LAYOUTS:
+		push_error("Unsupported room layout: " + value)
+		return false
+	room_layout = value
+	_save()
+	return true
+
 func _save() -> void:
 	var config: ConfigFile = ConfigFile.new()
 	config.set_value("accessibility", "locale", locale)
 	config.set_value("appearance", "room_theme", room_theme)
+	config.set_value("appearance", "room_layout", room_layout)
 	config.set_value("controls", "mouse_sensitivity", mouse_sensitivity)
 	config.set_value("controls", "touch_sensitivity", touch_sensitivity)
 	var error: Error = config.save(SETTINGS_PATH)

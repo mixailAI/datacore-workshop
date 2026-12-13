@@ -37,6 +37,12 @@ var settings_button: Button
 var quality_button_ref: Button
 var client_nameplate: Label3D
 var client_delivery_complete: bool = false
+var station_roots: Dictionary = {}
+var client_station_root: Node3D
+var slot_marker_root: Node3D
+var assembly_preview_root: Node3D
+var assembly_preview_parts: Dictionary = {}
+var layout_architecture_root: Node3D
 var bench_slot_nodes: Dictionary = {}
 var bench_slot_positions: Dictionary = {}
 var rack_slot_nodes: Array[Node3D] = []
@@ -44,6 +50,9 @@ var animated_fans: Array[MeshInstance3D] = []
 
 func _ready() -> void:
 	_build_room()
+	_refresh_station_labels()
+	_apply_room_layout()
+	EventBus.build_changed.connect(_refresh_assembly_visuals)
 	_build_player()
 	_build_ui()
 	LocaleManager.locale_changed.connect(_on_locale_changed)
@@ -57,6 +66,7 @@ func _ready() -> void:
 		if OrderManager.get_order(GameState.active_order_id) == null:
 			OrderManager.select_order(ORDER_ID)
 	_sync_build_from_state()
+	_refresh_assembly_visuals()
 	_sync_rack_visuals()
 	_refresh_client_nameplate()
 	_refresh_hud()
@@ -105,6 +115,9 @@ func _build_room() -> void:
 	_add_station("OrderTerminal", "Терминал заказов", "terminal", Vector3(3.2, 0.9, -2.0), Vector3(1.0, 1.8, 0.7), Color(1.0, 0.65, 0.25))
 	_add_client_character()
 	_add_station("Rack", "Стойка / диагностика", "rack", Vector3(4.0, 1.2, 1.5), Vector3(1.2, 2.4, 0.9), Color(0.42, 0.56, 1.0))
+	assembly_preview_root = Node3D.new()
+	assembly_preview_root.name = "AssemblyPreview"
+	add_child(assembly_preview_root)
 	_add_more_room_detail()
 	for index: int in range(4):
 		var x: float = -4.5 + float(index) * 3.0
@@ -465,35 +478,46 @@ func _add_room_detail_cylinder(
 	return mesh_instance
 
 func _add_workbench_slots(bench_position: Vector3) -> void:
+	slot_marker_root = Node3D.new()
+	slot_marker_root.name = "AssemblySlotMarkers"
+	slot_marker_root.position = bench_position
+	add_child(slot_marker_root)
 	var slot_types: Array[String] = ["cpu", "cooler", "ram", "motherboard", "storage", "gpu", "psu", "nic", "chassis"]
 	for index: int in range(slot_types.size()):
 		var slot_name: String = slot_types[index]
 		var column: int = index % 3
 		var row: int = index / 3
-		var world_position: Vector3 = bench_position + Vector3(-0.62 + float(column) * 0.62, 0.72, -0.28 + float(row) * 0.28)
+		var local_position: Vector3 = Vector3(-0.62 + float(column) * 0.62, 0.72, -0.28 + float(row) * 0.28)
+		var world_position: Vector3 = bench_position + local_position
 		bench_slot_positions[slot_name] = world_position
 		var marker: MeshInstance3D = MeshInstance3D.new()
+		marker.name = "SlotMarker_" + slot_name
 		var marker_mesh: CylinderMesh = CylinderMesh.new()
 		marker_mesh.top_radius = 0.12
 		marker_mesh.bottom_radius = 0.12
 		marker_mesh.height = 0.018
 		marker.mesh = marker_mesh
-		marker.position = world_position
+		marker.position = local_position
 		marker.material_override = MATERIALS.make_emissive(Color(0.16, 0.54, 0.68), 0.8)
-		add_child(marker)
+		slot_marker_root.add_child(marker)
 		var slot_label: Label3D = Label3D.new()
+		slot_label.name = "SlotLabel_" + slot_name
 		slot_label.text = slot_name.to_upper()
-		slot_label.position = world_position + Vector3(0.0, 0.08, 0.0)
+		slot_label.position = local_position + Vector3(0.0, 0.08, 0.0)
 		slot_label.font_size = 18
 		slot_label.billboard = BaseMaterial3D.BILLBOARD_ENABLED
 		slot_label.modulate = Color(0.42, 0.82, 0.95)
-		add_child(slot_label)
+		slot_marker_root.add_child(slot_label)
 		bench_slot_nodes[slot_name] = marker
 
 func _add_station(node_name: String, station_name: String, station_id: String, position: Vector3, size: Vector3, color: Color) -> void:
+	var station_root: Node3D = Node3D.new()
+	station_root.name = node_name + "StationRoot"
+	station_root.position = position
+	add_child(station_root)
+	station_roots[station_id] = station_root
 	var body: StaticBody3D = StaticBody3D.new()
 	body.name = node_name
-	body.position = position
 	body.set_meta("station_id", station_id)
 	body.set_meta("station_name", station_name)
 	var mesh_instance: MeshInstance3D = MeshInstance3D.new()
@@ -524,20 +548,21 @@ func _add_station(node_name: String, station_name: String, station_id: String, p
 	shape.size = size
 	collision.shape = shape
 	body.add_child(collision)
-	add_child(body)
+	station_root.add_child(body)
 	var label: Label3D = Label3D.new()
+	label.name = "StationName"
 	label.text = station_name
-	label.position = position + Vector3(0.0, size.y * 0.5 + 0.35, 0.0)
+	label.position = Vector3(0.0, size.y * 0.5 + 0.35, 0.0)
 	label.font_size = 32
 	label.modulate = Color(0.72, 0.9, 1.0)
-	add_child(label)
+	station_root.add_child(label)
 	var light: OmniLight3D = OmniLight3D.new()
-	light.position = position + Vector3(0.0, size.y * 0.55, 0.1)
+	light.position = Vector3(0.0, size.y * 0.55, 0.1)
 	light.light_color = color
 	light.light_energy = 0.8
 	light.omni_range = 3.8
 	light.shadow_enabled = false
-	add_child(light)
+	station_root.add_child(light)
 	if station_id == "rack":
 		for unit: int in range(8):
 			var vent: MeshInstance3D = MeshInstance3D.new()
@@ -572,13 +597,22 @@ func _add_station(node_name: String, station_name: String, station_id: String, p
 				status.material_override = MATERIALS.make_emissive(Color(0.14, 0.88, 0.68) if led != 1 else Color(0.25, 0.55, 1.0), 1.8)
 				body.add_child(status)
 	elif station_id == "bench":
-		var server: MeshInstance3D = MeshInstance3D.new()
-		var server_mesh: BoxMesh = BoxMesh.new()
-		server_mesh.size = Vector3(1.18, 0.22, 0.58)
-		server.mesh = server_mesh
-		server.position = Vector3(0.0, size.y * 0.65, 0.0)
-		server.material_override = MATERIALS.make_surface(Color(0.12, 0.16, 0.21), "steel", 0.72, 0.28)
-		body.add_child(server)
+		var assembly_mat: Material = MATERIALS.make_surface(Color(0.11, 0.16, 0.20), "rubber", 0.28, 0.36)
+		var assembly_pad: MeshInstance3D = MeshInstance3D.new()
+		var pad_mesh: BoxMesh = BoxMesh.new()
+		pad_mesh.size = Vector3(1.48, 0.045, 0.92)
+		assembly_pad.mesh = pad_mesh
+		assembly_pad.position = Vector3(0.0, size.y * 0.52, 0.0)
+		assembly_pad.material_override = assembly_mat
+		body.add_child(assembly_pad)
+		for edge: int in range(4):
+			var edge_strip: MeshInstance3D = MeshInstance3D.new()
+			var edge_mesh: BoxMesh = BoxMesh.new()
+			edge_mesh.size = Vector3(1.5, 0.012, 0.018) if edge < 2 else Vector3(0.018, 0.012, 0.92)
+			edge_strip.mesh = edge_mesh
+			edge_strip.position = Vector3(0.0, size.y * 0.55, -0.46 if edge == 0 else 0.46) if edge < 2 else Vector3(-0.74 if edge == 2 else 0.74, size.y * 0.55, 0.0)
+			edge_strip.material_override = MATERIALS.make_emissive(Color(0.12, 0.68, 0.83), 0.85)
+			body.add_child(edge_strip)
 		for vent_index: int in range(7):
 			var bench_vent: MeshInstance3D = MeshInstance3D.new()
 			var bench_vent_mesh: BoxMesh = BoxMesh.new()
@@ -601,9 +635,12 @@ func _add_station(node_name: String, station_name: String, station_id: String, p
 			body.add_child(fan)
 
 func _add_client_character() -> void:
+	client_station_root = Node3D.new()
+	client_station_root.name = "ClientStationRoot"
+	client_station_root.position = Vector3(5.15, 0.0, -2.1)
+	add_child(client_station_root)
 	var client: StaticBody3D = StaticBody3D.new()
 	client.name = "ClientRepresentative"
-	client.position = Vector3(5.15, 0.0, -2.1)
 	client.rotation.y = -PI * 0.5
 	client.set_meta("station_id", "client")
 	client.set_meta("station_name", LocaleManager.text("talk_prompt"))
@@ -659,14 +696,14 @@ func _add_client_character() -> void:
 	collision.shape = shape
 	collision.position.y = 0.95
 	client.add_child(collision)
-	add_child(client)
+	client_station_root.add_child(client)
 	client_nameplate = Label3D.new()
 	client_nameplate.text = "CLIENT SERVICES"
-	client_nameplate.position = client.position + Vector3(0.0, 2.25, 0.0)
+	client_nameplate.position = Vector3(0.0, 2.25, 0.0)
 	client_nameplate.font_size = 24
 	client_nameplate.billboard = BaseMaterial3D.BILLBOARD_ENABLED
 	client_nameplate.modulate = Color(0.55, 0.9, 1.0)
-	add_child(client_nameplate)
+	client_station_root.add_child(client_nameplate)
 
 func _add_box(node_name: String, size: Vector3, position: Vector3, color: Color, collision_enabled: bool, pattern: String = "steel", emissive: bool = false) -> void:
 	var body: StaticBody3D = StaticBody3D.new()
@@ -710,6 +747,89 @@ func _apply_room_theme() -> void:
 		material.albedo_color = styled_color
 		if bool(mesh.get_meta("room_emissive", false)):
 			material.emission = styled_color
+
+func _apply_room_layout() -> void:
+	var positions: Dictionary
+	match LocaleManager.room_layout:
+		"operations_hall":
+			positions = {
+				"shop": Vector3(-6.3, 0.8, -1.6),
+				"bench": Vector3(-2.2, 0.5, -2.0),
+				"terminal": Vector3(3.0, 0.9, -2.0),
+				"rack": Vector3(6.6, 1.2, 1.5),
+				"client": Vector3(4.8, 0.0, -1.4)
+			}
+		"clean_lab":
+			positions = {
+				"shop": Vector3(-5.6, 0.8, -3.3),
+				"bench": Vector3(-1.6, 0.5, -3.4),
+				"terminal": Vector3(3.4, 0.9, -3.3),
+				"rack": Vector3(6.3, 1.2, -2.1),
+				"client": Vector3(4.8, 0.0, -3.4)
+			}
+		_:
+			positions = {
+				"shop": Vector3(-3.5, 0.8, -2.0),
+				"bench": Vector3(0.0, 0.5, -2.5),
+				"terminal": Vector3(3.2, 0.9, -2.0),
+				"rack": Vector3(4.0, 1.2, 1.5),
+				"client": Vector3(5.15, 0.0, -2.1)
+			}
+	for station_id: String in ["shop", "bench", "terminal", "rack"]:
+		var station_root: Node3D = station_roots.get(station_id) as Node3D
+		if station_root != null:
+			station_root.position = positions[station_id]
+	if client_station_root != null:
+		client_station_root.position = positions["client"]
+	if slot_marker_root != null:
+		slot_marker_root.position = positions["bench"]
+		for slot_name: String in bench_slot_positions:
+			var marker: MeshInstance3D = bench_slot_nodes[slot_name]
+			bench_slot_positions[slot_name] = slot_marker_root.to_global(marker.position)
+	_refresh_assembly_visuals()
+
+	if layout_architecture_root != null:
+		remove_child(layout_architecture_root)
+		layout_architecture_root.free()
+	layout_architecture_root = Node3D.new()
+	layout_architecture_root.name = "RoomLayoutArchitecture"
+	add_child(layout_architecture_root)
+	match LocaleManager.room_layout:
+		"operations_hall":
+			for side: int in [-1, 1]:
+				_add_layout_box("AisleGuide_%s" % side, Vector3(0.12, 0.016, 9.0), Vector3(float(side) * 0.95, 0.012, -0.5), Color(0.07, 0.72, 0.93), true)
+				_add_layout_box("AirflowPlenum_%s" % side, Vector3(0.26, 0.10, 11.0), Vector3(float(side) * 3.8, 3.78, -0.4), Color(0.14, 0.36, 0.46), false)
+			_add_layout_box("HallBridge", Vector3(8.4, 0.10, 0.32), Vector3(0.0, 3.55, -0.8), Color(0.16, 0.25, 0.31), false)
+		"clean_lab":
+			for side: int in [-1, 1]:
+				_add_layout_box("CleanRoomFrame_%s" % side, Vector3(0.12, 2.9, 0.12), Vector3(float(side) * 3.4, 1.45, -5.85), Color(0.34, 0.55, 0.65), false)
+			_add_layout_box("CleanRoomHeader", Vector3(6.9, 0.12, 0.12), Vector3(0.0, 2.9, -5.85), Color(0.34, 0.55, 0.65), false)
+			_add_layout_box("CleanRoomGlass", Vector3(6.72, 2.64, 0.035), Vector3(0.0, 1.48, -5.85), Color(0.23, 0.68, 0.82), false, true)
+			for side: int in [-1, 1]:
+				_add_layout_box("AirFilterTower_%s" % side, Vector3(0.62, 2.2, 0.54), Vector3(float(side) * 7.25, 1.1, 0.1), Color(0.30, 0.43, 0.50), false)
+				for vent: int in range(7):
+					_add_layout_box("AirFilterVent_%s_%s" % [side, vent], Vector3(0.42, 0.025, 0.018), Vector3(float(side) * 7.25, 0.46 + float(vent) * 0.20, 0.38), Color(0.08, 0.17, 0.22), false)
+
+func _add_layout_box(node_name: String, size: Vector3, position: Vector3, color: Color, emissive: bool, glass: bool = false) -> void:
+	var mesh_instance: MeshInstance3D = MeshInstance3D.new()
+	mesh_instance.name = node_name
+	var mesh: BoxMesh = BoxMesh.new()
+	mesh.size = size
+	mesh_instance.mesh = mesh
+	mesh_instance.position = position
+	if glass:
+		var glass_material: StandardMaterial3D = StandardMaterial3D.new()
+		glass_material.albedo_color = Color(color.r, color.g, color.b, 0.16)
+		glass_material.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+		glass_material.metallic = 0.12
+		glass_material.roughness = 0.12
+		glass_material.cull_mode = BaseMaterial3D.CULL_DISABLED
+		mesh_instance.material_override = glass_material
+	elif emissive:
+		mesh_instance.material_override = MATERIALS.make_emissive(color, 1.15)
+	else:
+		mesh_instance.material_override = MATERIALS.make_surface(color, "steel", 0.54, 0.34)
+	layout_architecture_root.add_child(mesh_instance)
 
 func _build_player() -> void:
 	player = CharacterBody3D.new()
@@ -849,7 +969,7 @@ func _build_ui() -> void:
 	heading_column.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	modal_header.add_child(heading_column)
 	panel_title = Label.new()
-	panel_title.text = "WORKSHOP CONSOLE"
+	panel_title.text = LocaleManager.text("workshop_console")
 	panel_title.add_theme_font_size_override("font_size", 22)
 	panel_title.add_theme_color_override("font_color", Color(0.9, 0.96, 1.0))
 	heading_column.add_child(panel_title)
@@ -941,7 +1061,7 @@ func _show_mode_menu() -> void:
 	column.add_theme_constant_override("separation", 12)
 	margin.add_child(column)
 	var title: Label = Label.new()
-	title.text = "DATACORE  //  SELECT OPERATION"
+	title.text = LocaleManager.text("operation_select")
 	title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	title.add_theme_font_size_override("font_size", 24)
 	title.add_theme_color_override("font_color", Color(0.65, 0.92, 1.0))
@@ -994,7 +1114,7 @@ func _select_game_mode(mode: GameState.GameMode) -> void:
 	mode_overlay = null
 	player.controls_enabled = true
 	Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
-	_set_status(LocaleManager.text("mode_activated") + GameState._mode_name())
+	_set_status(LocaleManager.text("mode_activated") + _localized_mode_name(mode))
 	_refresh_hud()
 
 func _build_mobile_controls() -> void:
@@ -1142,6 +1262,8 @@ func _on_locale_changed(_locale: String) -> void:
 		mobile_interact.text = LocaleManager.text("interact")
 	if prompt != null:
 		prompt.text = LocaleManager.text("move_hint")
+	_refresh_station_labels()
+	_refresh_client_nameplate()
 	if mode_overlay != null and is_instance_valid(mode_overlay):
 		reopen_mode_menu = active_panel == "settings"
 		mode_overlay.queue_free()
@@ -1151,6 +1273,31 @@ func _on_locale_changed(_locale: String) -> void:
 	if active_panel == "settings":
 		_open_panel("settings")
 	_set_status(LocaleManager.text("settings_saved"))
+
+func _refresh_station_labels() -> void:
+	var station_keys: Dictionary = {
+		"shop": "station_shop",
+		"bench": "station_bench",
+		"terminal": "station_terminal",
+		"rack": "station_rack"
+	}
+	for station_id: String in station_keys:
+		var station_root: Node3D = station_roots.get(station_id) as Node3D
+		if station_root == null:
+			continue
+		var station_label: Label3D = station_root.get_node_or_null("StationName") as Label3D
+		var body: StaticBody3D = station_root.get_child(0) as StaticBody3D
+		if station_label != null:
+			station_label.text = LocaleManager.text(station_keys[station_id])
+		if body != null:
+			body.set_meta("station_name", LocaleManager.text(station_keys[station_id]))
+
+func _localized_mode_name(mode: GameState.GameMode) -> String:
+	match mode:
+		GameState.GameMode.FREE_NETWORK: return LocaleManager.text("mode_free_name")
+		GameState.GameMode.SUPPLY_COMMAND: return LocaleManager.text("mode_supply_name")
+		GameState.GameMode.HOME_CLOUD: return LocaleManager.text("mode_home_name")
+		_: return LocaleManager.text("mode_sandbox_name")
 
 func _show_settings() -> void:
 	_add_title(LocaleManager.text("settings"))
@@ -1186,6 +1333,27 @@ func _show_settings() -> void:
 		_on_room_theme_selected(str(theme_options.get_item_metadata(index)))
 	)
 	theme_row.add_child(theme_options)
+	var layout_row: HBoxContainer = HBoxContainer.new()
+	panel_content.add_child(layout_row)
+	var layout_label: Label = Label.new()
+	layout_label.text = LocaleManager.text("room_layout")
+	layout_label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	layout_row.add_child(layout_label)
+	var layout_options: OptionButton = OptionButton.new()
+	for index: int in range(LocaleManager.ROOM_LAYOUTS.size()):
+		var layout_id: String = LocaleManager.ROOM_LAYOUTS[index]
+		layout_options.add_item(LocaleManager.text("layout_" + layout_id))
+		layout_options.set_item_metadata(index, layout_id)
+	layout_options.select(LocaleManager.ROOM_LAYOUTS.find(LocaleManager.room_layout))
+	layout_options.item_selected.connect(func(index: int) -> void:
+		_on_room_layout_selected(str(layout_options.get_item_metadata(index)))
+	)
+	layout_row.add_child(layout_options)
+	var layout_hint: Label = Label.new()
+	layout_hint.text = LocaleManager.text("room_variations_hint")
+	layout_hint.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	layout_hint.add_theme_color_override("font_color", Color(0.48, 0.69, 0.8))
+	panel_content.add_child(layout_hint)
 	_add_sensitivity_slider("mouse_sensitivity", LocaleManager.mouse_sensitivity, 0.0005, 0.006, 0.0001)
 	_add_sensitivity_slider("touch_sensitivity", LocaleManager.touch_sensitivity, 0.001, 0.012, 0.0002)
 	var hint: Label = Label.new()
@@ -1198,6 +1366,11 @@ func _on_room_theme_selected(theme_id: String) -> void:
 	if LocaleManager.set_room_theme(theme_id):
 		_apply_room_theme()
 		_set_status(LocaleManager.text("room_" + theme_id))
+
+func _on_room_layout_selected(layout_id: String) -> void:
+	if LocaleManager.set_room_layout(layout_id):
+		_apply_room_layout()
+		_set_status(LocaleManager.text("layout_" + layout_id))
 
 func _add_sensitivity_slider(key: String, current_value: float, minimum: float, maximum: float, step: float) -> void:
 	var setting_row: VBoxContainer = VBoxContainer.new()
@@ -1281,11 +1454,11 @@ func _open_panel(panel_name: String) -> void:
 	dimmer.visible = true
 	prompt.get_parent().visible = false
 	match panel_name:
-		"shop": panel_title.text = "SUPPLY NETWORK"
-		"build": panel_title.text = "ASSEMBLY BAY"
-		"orders": panel_title.text = "CONTRACT TERMINAL"
-		"diagnostics": panel_title.text = "RACK TELEMETRY"
-		"cabling": panel_title.text = "FABRIC ROUTING"
+		"shop": panel_title.text = LocaleManager.text("supply_network")
+		"build": panel_title.text = LocaleManager.text("assembly_bay")
+		"orders": panel_title.text = LocaleManager.text("contract_terminal")
+		"diagnostics": panel_title.text = LocaleManager.text("rack_telemetry")
+		"cabling": panel_title.text = LocaleManager.text("fabric_routing")
 		"client": panel_title.text = LocaleManager.text("client_title")
 		"settings": panel_title.text = LocaleManager.text("settings").to_upper()
 	player.controls_enabled = false
@@ -1460,9 +1633,8 @@ func _handle_component_drop(component_id: String, world_position: Vector3) -> vo
 			if snap_item == null or candidate.global_position.distance_to(world_position) < snap_item.global_position.distance_to(world_position):
 				snap_item = candidate
 	if snap_item != null:
-		snap_item.freeze = true
-		snap_item.global_position = target
-		snap_item.set_meta("installed", true)
+		snap_item.queue_free()
+	_refresh_assembly_visuals()
 	if slot_name == "cpu":
 		GameState.server_build.mark_step("cpu-installed")
 	elif slot_name == "cooler":
@@ -1712,6 +1884,7 @@ func _remove_part(slot_name: String) -> void:
 			_set_status("Не удалось вернуть деталь в инвентарь")
 			return
 		GameState.server_build.remove_part(slot_name)
+		_refresh_assembly_visuals()
 	EventBus.build_changed.emit()
 	_open_panel("build")
 
@@ -2048,6 +2221,35 @@ func _load_game() -> void:
 
 func _sync_build_from_state() -> void:
 	installed = GameState.server_build.parts.duplicate(true)
+
+func _refresh_assembly_visuals() -> void:
+	if assembly_preview_root == null or not is_instance_valid(assembly_preview_root):
+		return
+	for child: Node in assembly_preview_root.get_children():
+		assembly_preview_root.remove_child(child)
+		child.free()
+	assembly_preview_parts.clear()
+	for slot_name: String in ["chassis", "motherboard", "cpu", "cooler", "ram", "storage", "gpu", "psu", "nic"]:
+		var component_id: String = GameState.server_build.get_part_id(slot_name)
+		var marker: MeshInstance3D = bench_slot_nodes.get(slot_name) as MeshInstance3D
+		if marker != null:
+			marker.material_override = MATERIALS.make_emissive(
+				Color(0.15, 0.88, 0.63) if not component_id.is_empty() else Color(0.16, 0.54, 0.68),
+				1.15 if not component_id.is_empty() else 0.8
+			)
+		if component_id.is_empty():
+			continue
+		var component: ComponentDataScript = ComponentDatabase.get_component(component_id)
+		if component == null:
+			push_error("Cannot preview unknown installed component: " + component_id)
+			continue
+		var model: Node3D = ASSET_FACTORY.make_model(component)
+		if model == null:
+			continue
+		model.name = "Installed_" + slot_name
+		model.position = bench_slot_positions.get(slot_name, Vector3.ZERO) + Vector3(0.0, 0.04, 0.0)
+		assembly_preview_root.add_child(model)
+		assembly_preview_parts[slot_name] = model
 
 func _refresh_hud() -> void:
 	if hud != null:

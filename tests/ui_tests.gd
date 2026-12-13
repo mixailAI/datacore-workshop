@@ -3,8 +3,11 @@ extends Node
 func _ready() -> void:
 	var original_locale: String = LocaleManager.locale
 	var original_theme: String = LocaleManager.room_theme
+	var original_layout: String = LocaleManager.room_layout
 	var original_mouse_sensitivity: float = LocaleManager.mouse_sensitivity
 	var original_touch_sensitivity: float = LocaleManager.touch_sensitivity
+	var original_build: Resource = GameState.server_build.duplicate(true)
+	var original_inventory: Dictionary = GameState.inventory.duplicate(true)
 	var game: Node3D = load("res://scenes/main.tscn").instantiate()
 	add_child(game)
 	await get_tree().process_frame
@@ -33,8 +36,16 @@ func _ready() -> void:
 	game.call("_on_room_theme_selected", "amber")
 	var themed_color: Color = (floor_mesh.material_override as StandardMaterial3D).albedo_color
 	assert(original_color != themed_color, "Selecting a room finish must recolor the active workshop")
+	var original_bench_position: Vector3 = (game.get("station_roots") as Dictionary)["bench"].position
+	game.call("_on_room_layout_selected", "clean_lab")
+	var clean_lab_layout: Node3D = game.find_child("RoomLayoutArchitecture", true, false)
+	assert(clean_lab_layout.find_child("CleanRoomGlass", true, false) != null, "Clean laboratory layout must add its glass architecture")
+	assert((game.get("station_roots") as Dictionary)["bench"].position != original_bench_position, "Changing layouts must reposition work areas")
+	game.call("_on_room_layout_selected", original_layout)
 	LocaleManager.set_locale("en")
 	assert(game.get("panel_title").text == "SETTINGS")
+	var supplier_root: Node3D = (game.get("station_roots") as Dictionary)["shop"]
+	assert(supplier_root.get_node("StationName").text == "Parts supplier", "Station prompts must switch language with the UI")
 	game.call("_close_panel")
 	assert(game.get("mode_overlay") != null)
 	assert(not player.controls_enabled)
@@ -44,6 +55,13 @@ func _ready() -> void:
 	LocaleManager.set_locale("en")
 	game.call("_open_panel", "build")
 	assert(game.get("panel_title").text == "ASSEMBLY BAY")
+	GameState.server_build.parts = {"cpu": "cpu_helios", "ram": "ram_vector32"}
+	game.call("_refresh_assembly_visuals")
+	assert(game.get("assembly_preview_parts").size() == 2, "Installed components must appear as 3D assembly preview models")
+	assert(game.find_child("AssemblyPreview", true, false).get_child_count() == 2)
+	GameState.server_build = original_build
+	GameState.inventory = original_inventory
+	game.call("_refresh_assembly_visuals")
 	game.call("_close_panel")
 	game.call("_open_panel", "client")
 	var english_dialogue: Label = game.get("panel_content").get_child(1)
@@ -53,5 +71,5 @@ func _ready() -> void:
 	LocaleManager.set_touch_sensitivity(original_touch_sensitivity)
 	LocaleManager.save_settings()
 	game.queue_free()
-	print("Client dialogue, responsive controls, room finish, and settings flow passed")
+	print("Client dialogue, assembly preview, room layouts, responsive controls, and localization passed")
 	get_tree().quit()
