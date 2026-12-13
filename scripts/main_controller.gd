@@ -287,6 +287,162 @@ func _add_high_detail_infrastructure() -> void:
 		var cable_color: Color = Color(0.08, 0.65, 0.95) if index % 3 == 0 else (Color(1.0, 0.43, 0.20) if index % 3 == 1 else Color(0.20, 0.78, 0.55))
 		cable.material_override = MATERIALS.make_surface(cable_color, "rubber", 0.12, 0.34)
 		add_child(cable)
+	_add_overhead_service_routes()
+
+func _add_overhead_service_routes() -> void:
+	# Suspended ladder trays make the ceiling read as maintainable infrastructure.
+	for side: int in [-1, 1]:
+		var rail_x: float = float(side) * 3.55
+		for rail_offset: float in [-0.20, 0.20]:
+			_add_room_detail_box(
+				"OverheadTrayRail_%s_%s" % [side, rail_offset],
+				Vector3(0.035, 0.10, 11.8),
+				Vector3(rail_x + rail_offset, 4.62, 0.0),
+				Color(0.22, 0.31, 0.39),
+				"steel",
+				0.82,
+				0.28
+			)
+		for rung: int in range(30):
+			var rung_z: float = -5.75 + float(rung) * 0.40
+			_add_room_detail_box(
+				"OverheadTrayRung_%s_%s" % [side, rung],
+				Vector3(0.40, 0.022, 0.035),
+				Vector3(rail_x, 4.60, rung_z),
+				Color(0.31, 0.41, 0.49),
+				"steel",
+				0.74,
+				0.34
+			)
+		for support: int in range(6):
+			var support_z: float = -5.0 + float(support) * 2.0
+			_add_room_detail_cylinder(
+				"OverheadTraySupport_%s_%s" % [side, support],
+				0.018,
+				0.30,
+				Vector3(rail_x, 4.80, support_z),
+				Color(0.34, 0.43, 0.50),
+				"steel",
+				0.78,
+				0.32
+			)
+
+	# Distinct supply and return coolant lines run along the two service walls.
+	for wall_side: int in [-1, 1]:
+		var wall_x: float = float(wall_side) * 8.38
+		for pipe_index: int in range(2):
+			var pipe_y: float = 3.92 + float(pipe_index) * 0.22
+			var pipe_color: Color = Color(0.12, 0.62, 0.82) if pipe_index == 0 else Color(0.86, 0.35, 0.20)
+			var pipe: MeshInstance3D = _add_room_detail_cylinder(
+				"CoolantLine_%s_%s" % [wall_side, pipe_index],
+				0.052,
+				10.8,
+				Vector3(wall_x, pipe_y, 0.0),
+				pipe_color,
+				"steel",
+				0.56,
+				0.30
+			)
+			pipe.rotation_degrees.x = 90.0
+			for coupling: int in range(6):
+				var coupling_mesh: MeshInstance3D = _add_room_detail_cylinder(
+					"CoolantCoupling_%s_%s_%s" % [wall_side, pipe_index, coupling],
+					0.070,
+					0.075,
+					Vector3(wall_x, pipe_y, -4.8 + float(coupling) * 1.92),
+					Color(0.63, 0.73, 0.77),
+					"steel",
+					0.82,
+					0.24
+				)
+				coupling_mesh.rotation_degrees.x = 90.0
+		_add_room_detail_box(
+			"CoolantFlowMarker_%s" % wall_side,
+			Vector3(0.018, 0.034, 0.48),
+			Vector3(wall_x - float(wall_side) * 0.07, 4.03, -5.60),
+			Color(0.40, 0.86, 0.92),
+			"screen",
+			0.0,
+			0.42
+		)
+
+	# Low-profile cooling cassettes sit over rack rows without blocking the aisle.
+	for row: int in range(2):
+		var row_x: float = -5.8 + float(row) * 11.6
+		for cassette: int in range(3):
+			var cassette_z: float = -3.4 + float(cassette) * 3.1
+			_add_room_detail_box(
+				"CeilingCoolingCassette_%s_%s" % [row, cassette],
+				Vector3(1.28, 0.13, 1.12),
+				Vector3(row_x, 4.48, cassette_z),
+				Color(0.18, 0.25, 0.31),
+				"steel",
+				0.72,
+				0.30
+			)
+			for louver: int in range(9):
+				_add_room_detail_box(
+					"CoolingCassetteLouver_%s_%s_%s" % [row, cassette, louver],
+					Vector3(0.075, 0.018, 0.84),
+					Vector3(row_x - 0.50 + float(louver) * 0.125, 4.395, cassette_z),
+					Color(0.34, 0.45, 0.52),
+					"steel",
+					0.78,
+					0.32
+				)
+			_add_room_detail_box(
+				"CoolingCassetteStatus_%s_%s" % [row, cassette],
+				Vector3(0.28, 0.012, 0.028),
+				Vector3(row_x, 4.392, cassette_z + 0.46),
+				Color(0.14, 0.80, 0.75),
+				"screen",
+				0.0,
+				0.5,
+				true
+			)
+
+func _add_room_detail_box(
+	node_name: String,
+	size: Vector3,
+	position: Vector3,
+	color: Color,
+	pattern: String,
+	metallic: float,
+	roughness: float,
+	emissive: bool = false
+) -> MeshInstance3D:
+	var mesh_instance: MeshInstance3D = MeshInstance3D.new()
+	mesh_instance.name = node_name
+	var mesh: BoxMesh = BoxMesh.new()
+	mesh.size = size
+	mesh_instance.mesh = mesh
+	mesh_instance.position = position
+	mesh_instance.material_override = MATERIALS.make_emissive(color, 1.25) if emissive else MATERIALS.make_surface(color, pattern, metallic, roughness)
+	add_child(mesh_instance)
+	return mesh_instance
+
+func _add_room_detail_cylinder(
+	node_name: String,
+	radius: float,
+	height: float,
+	position: Vector3,
+	color: Color,
+	pattern: String,
+	metallic: float,
+	roughness: float
+) -> MeshInstance3D:
+	var mesh_instance: MeshInstance3D = MeshInstance3D.new()
+	mesh_instance.name = node_name
+	var mesh: CylinderMesh = CylinderMesh.new()
+	mesh.top_radius = radius
+	mesh.bottom_radius = radius
+	mesh.height = height
+	mesh.radial_segments = 16
+	mesh_instance.mesh = mesh
+	mesh_instance.position = position
+	mesh_instance.material_override = MATERIALS.make_surface(color, pattern, metallic, roughness)
+	add_child(mesh_instance)
+	return mesh_instance
 
 func _add_workbench_slots(bench_position: Vector3) -> void:
 	var slot_types: Array[String] = ["cpu", "cooler", "ram", "motherboard", "storage", "gpu", "psu", "nic", "chassis"]
