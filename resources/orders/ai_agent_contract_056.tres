@@ -14,6 +14,7 @@ xp_reward = 1204
 deadline_days = 4
 budget = 30520
 difficulty = 4
+min_reputation = 35
 min_cpu_score = 482
 min_ram_gb = 128
 min_storage_gb = 6144

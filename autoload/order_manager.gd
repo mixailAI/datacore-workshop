@@ -45,8 +45,8 @@ func _load_order(resource_path: String) -> void:
 	if order.reward < 0 or order.reputation_reward < 0 or order.xp_reward < 0 or order.budget < 0:
 		push_error("Order Resource has a negative reward or budget: " + resource_path)
 		return
-	if order.deadline_days <= 0 or order.max_power_watts < 0 or order.difficulty < 0:
-		push_error("Order Resource has invalid deadline, power, or difficulty: " + resource_path)
+	if order.deadline_days <= 0 or order.max_power_watts < 0 or order.difficulty < 0 or order.min_reputation < 0:
+		push_error("Order Resource has invalid deadline, power, difficulty, or reputation requirement: " + resource_path)
 		return
 	if orders.has(order.id):
 		push_error("Duplicate order ID '%s' in %s" % [order.id, resource_path])
@@ -63,7 +63,12 @@ func required_level(order: OrderDataScript) -> int:
 
 func is_unlocked(order_id: String) -> bool:
 	var order: OrderDataScript = get_order(order_id)
-	return order != null and GameState.level >= required_level(order)
+	if order == null:
+		return false
+	return GameState.level >= required_level(order) and GameState.reputation >= order.min_reputation
+
+func required_reputation(order: OrderDataScript) -> int:
+	return order.min_reputation if order != null else 2147483647
 
 func select_order(order_id: String) -> bool:
 	if not is_unlocked(order_id):

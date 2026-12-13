@@ -11,6 +11,7 @@ extends Resource
 @export var deadline_days: int = 1
 @export var budget: int = 0
 @export var difficulty: int = 1
+@export var min_reputation: int = 0
 @export var min_cpu_score: int = 0
 @export var min_ram_gb: int = 0
 @export var min_storage_gb: int = 0

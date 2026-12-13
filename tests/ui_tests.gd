@@ -97,6 +97,11 @@ func _ready() -> void:
 			ai_contract_index = index
 			break
 	assert(ai_contract_index >= 0 and (contract_selectors[0] as OptionButton).is_item_disabled(ai_contract_index), "Advanced work order must appear locked before its level requirement")
+	var ai_order: OrderDataScript = OrderManager.get_order("ai_inference_002")
+	var lock_label: String = LocaleManager.text("order_locked") % [
+		OrderManager.required_level(ai_order), OrderManager.required_reputation(ai_order)
+	]
+	assert((contract_selectors[0] as OptionButton).get_item_text(ai_contract_index).contains(lock_label), "Locked contracts must show both level and reputation requirements")
 	game.call("_close_panel")
 	var available_order: OrderDataScript = OrderManager.get_order(GameState.active_order_id)
 	game.call("_accept_contract", available_order.id)

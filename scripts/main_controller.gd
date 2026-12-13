@@ -2376,7 +2376,10 @@ func _show_order() -> void:
 		var unlocked: bool = OrderManager.is_unlocked(available_order.id)
 		var contract_label: String = "%s  /  %s" % [available_order.title, available_order.client_name]
 		if not unlocked:
-			contract_label += "  /  " + (LocaleManager.text("order_locked") % OrderManager.required_level(available_order))
+			contract_label += "  /  " + (LocaleManager.text("order_locked") % [
+				OrderManager.required_level(available_order),
+				OrderManager.required_reputation(available_order)
+			])
 		contracts.add_item(contract_label)
 		contracts.set_item_metadata(contract_index, available_order.id)
 		contracts.set_item_disabled(contract_index, not unlocked)
@@ -2457,7 +2460,10 @@ func _show_order() -> void:
 		panel_content.add_child(accept_button)
 		if not OrderManager.is_unlocked(order.id):
 			var unlock_hint: Label = Label.new()
-			unlock_hint.text = LocaleManager.text("order_locked") % OrderManager.required_level(order)
+			unlock_hint.text = LocaleManager.text("order_locked") % [
+				OrderManager.required_level(order),
+				OrderManager.required_reputation(order)
+			]
 			panel_content.add_child(unlock_hint)
 	_add_button(LocaleManager.text("submit_server"), _submit_order)
 	var save_row: HBoxContainer = HBoxContainer.new()
@@ -2488,7 +2494,10 @@ func _accept_contract(order_id: String) -> void:
 	if not OrderManager.is_unlocked(order_id):
 		var locked_order: OrderDataScript = OrderManager.get_order(order_id)
 		if locked_order != null:
-			_set_status(LocaleManager.text("order_locked") % OrderManager.required_level(locked_order))
+			_set_status(LocaleManager.text("order_locked") % [
+				OrderManager.required_level(locked_order),
+				OrderManager.required_reputation(locked_order)
+			])
 		return
 	if not OrderManager.accept_order(order_id):
 		_set_status(LocaleManager.text("contract_accept_failed"))

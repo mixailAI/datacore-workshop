@@ -103,15 +103,22 @@ func _ready() -> void:
 	ai_build.thermal_paste_applied = true
 	ai_build.fasteners_installed = 8
 	var original_level_for_progression: int = GameState.level
+	var original_reputation_for_progression: int = GameState.reputation
 	GameState.level = 1
+	GameState.reputation = 0
 	assert(OrderManager.required_level(OrderManager.get_order("ai_inference_002")) == 5, "Difficulty 3 work orders must have a clear level requirement")
+	assert(OrderManager.required_reputation(OrderManager.get_order("ai_inference_002")) == 20, "Advanced work order reputation requirements must come from its Resource")
 	assert(not OrderManager.is_unlocked("ai_inference_002"), "Advanced work orders must be locked below their level requirement")
 	assert(not OrderManager.accept_order("ai_inference_002"), "Locked work orders must not be accepted")
 	GameState.level = 5
+	assert(not OrderManager.is_unlocked("ai_inference_002"), "Meeting only the level requirement must not bypass a reputation gate")
+	GameState.reputation = 20
 	assert(OrderManager.is_unlocked("ai_inference_002"), "Advanced work orders must unlock at their required level")
 	OrderManager.select_order("ai_inference_002")
 	var ai_result: Dictionary = OrderManager.evaluate(ai_build)
 	assert(ai_result["success"], "Next-generation AI build must meet the advanced contract: %s" % [ai_result["reason"]])
+	GameState.level = original_level_for_progression
+	GameState.reputation = original_reputation_for_progression
 	ai_build.parts["psu"] = "psu_grid650"
 	var undersized_power_result: Dictionary = CompatibilityEngineScript.validate(ai_build, ComponentDatabase)
 	assert(not undersized_power_result["valid"], "An accelerator build must reject an undersized PSU")
@@ -188,6 +195,8 @@ func _ready() -> void:
 	GameState.contract_accepted = false
 	GameState.contract_days_remaining = 0
 	GameState.contract_budget_spent = 0
+	GameState.level = maxi(original_level_for_progression, 5)
+	GameState.reputation = maxi(int(original_contract_state["reputation"]), 20)
 	assert(OrderManager.accept_order("ai_inference_002"), "A valid work order must be accepted")
 	assert(GameState.contract_days_remaining == OrderManager.get_order("ai_inference_002").deadline_days, "Accepted work order must initialize its deadline")
 	assert(OrderManager.can_purchase(11500), "Purchases within the active work order budget must be allowed")
@@ -229,10 +238,11 @@ func _ready() -> void:
 	assert(GameState.contract_days_remaining == days_before_unpaid_workday, "Unpaid operating expenses must not consume contract time")
 	GameState.money = money_before_unpaid_workday
 	GameState.contract_days_remaining = 1
+	var reputation_before_expiry: int = GameState.reputation
 	var expiry_result: Dictionary = OrderManager.advance_workday()
 	assert(expiry_result["success"] and expiry_result["expired"], "Contract must expire when its final day ends")
 	assert(not GameState.contract_accepted and GameState.active_order_id.is_empty(), "Expired contract must be cleared")
-	assert(GameState.reputation == maxi(0, int(original_contract_state["reputation"]) - 5), "Expired contract must apply the reputation penalty")
+	assert(GameState.reputation == maxi(0, reputation_before_expiry - 5), "Expired contract must apply the reputation penalty")
 	GameState.active_order_id = original_contract_state["order_id"]
 	GameState.contract_accepted = original_contract_state["accepted"]
 	GameState.contract_days_remaining = original_contract_state["days"]
@@ -251,6 +261,8 @@ func _ready() -> void:
 	GameState.contract_accepted = false
 	GameState.contract_days_remaining = 0
 	GameState.contract_budget_spent = 0
+	GameState.level = maxi(saved_level_before_completion, 5)
+	GameState.reputation = maxi(saved_reputation_before_completion, 20)
 	ai_build.parts["psu"] = "psu_grid1600"
 	GameState.server_build = ai_build
 	assert(OrderManager.accept_order("ai_inference_002"), "A second valid contract must be accepted for completion testing")
