@@ -1,4 +1,5 @@
 Component ID: accelerator_atlas96
-Source resource: atlas_hbm3e.tres
-Mesh format: static OBJ
-Texture: individual baked PNG atlas
+Source resource: gpu/atlas_hbm3e.tres
+Mesh format: individually authored static OBJ
+Design: triple-fan compute accelerator, exposed fin stack, heat pipes, backplate and PCIe contact fingers
+Branding: original, non-branded design

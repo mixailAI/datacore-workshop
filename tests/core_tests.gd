@@ -8,6 +8,28 @@ func _contains_mesh_instance(node: Node) -> bool:
 			return true
 	return false
 
+func _mesh_surface_count(node: Node) -> int:
+	if node is MeshInstance3D and (node as MeshInstance3D).mesh != null:
+		return (node as MeshInstance3D).mesh.get_surface_count()
+	for child: Node in node.get_children():
+		var count: int = _mesh_surface_count(child)
+		if count > 0:
+			return count
+	return 0
+
+func _mesh_vertex_count(node: Node) -> int:
+	if node is MeshInstance3D and (node as MeshInstance3D).mesh != null:
+		var total: int = 0
+		var mesh: Mesh = (node as MeshInstance3D).mesh
+		for surface_index in mesh.get_surface_count():
+			total += mesh.surface_get_array_len(surface_index)
+		return total
+	for child: Node in node.get_children():
+		var count: int = _mesh_vertex_count(child)
+		if count > 0:
+			return count
+	return 0
+
 func _ready() -> void:
 	await get_tree().process_frame
 	var build: ServerBuild = ServerBuild.new()
@@ -82,6 +104,9 @@ func _ready() -> void:
 		assert(icon != null, "GPU catalog icon must be generated")
 		var model: Node3D = ComponentAssetFactory.make_model(gpu)
 		assert(model != null and _contains_mesh_instance(model), "GPU physical model must contain a loaded static mesh")
+		assert(_mesh_surface_count(model) >= 8, "The authored accelerator must retain its separate material surfaces")
+		var accelerator_vertex_count: int = _mesh_vertex_count(model)
+		assert(accelerator_vertex_count >= 3000, "The authored accelerator must retain its detailed geometry (%d vertices)" % accelerator_vertex_count)
 		model.queue_free()
 
 	var original_money: int = GameState.money
